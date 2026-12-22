@@ -74,8 +74,8 @@ test('German, and a phone screen', async ({ page }) => {
   await ready(page);
   await page.getByLabel('Language').selectOption('de');
   await expect(page.getByRole('tab', { name: 'Bauen' })).toBeVisible();
-  for (const name of ['Verlauf', 'Prüfen', 'Bewegen', 'Belasten', 'Bauen']) {
-    await page.getByRole('tab', { name }).click();
+  for (const name of ['Chat', 'Prüfen', 'Bewegen', 'Belasten', 'Bauen']) {
+    await page.locator('.tabs').getByRole('tab', { name }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
   }
 });

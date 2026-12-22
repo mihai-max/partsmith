@@ -120,6 +120,7 @@ export class Viewer {
   }
 
   setModel(model: ModelData | null, keepCamera: boolean): void {
+    const before = this.box.clone();
     for (const p of this.parts) {
       p.mesh.geometry.dispose();
       p.mesh.material.dispose();
@@ -152,6 +153,12 @@ export class Viewer {
     this.applyExplode();
     this.drawPlate();
     if (!keepCamera) this.view('iso');
+    else if (!before.isEmpty() && !this.box.isEmpty()) {
+      // Small changes leave the view alone. A model of another size or in another place is brought back into view.
+      const a = before.getSize(new THREE.Vector3()).length(), b = this.box.getSize(new THREE.Vector3()).length();
+      const moved = before.getCenter(new THREE.Vector3()).distanceTo(this.box.getCenter(new THREE.Vector3()));
+      if (b > a * 1.4 || b < a * 0.65 || moved > b * 0.35) this.fit();
+    }
     this.shadows();
     this.invalidate();
   }

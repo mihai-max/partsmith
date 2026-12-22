@@ -10,7 +10,7 @@ export async function settled(page: Page): Promise<void> {
 }
 
 export async function token(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Connect an AI' }).click();
+  await page.locator('.status').click();
   const header = await page.locator('code', { hasText: /^Authorization: Bearer psm_/ }).textContent();
   await page.getByRole('button', { name: 'Close' }).click();
   return header!.replace('Authorization: Bearer ', '');

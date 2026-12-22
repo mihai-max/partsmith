@@ -21,10 +21,16 @@ export const selection = signal<Pick | null>(null);
 export const toast = signal<{ text: string; bad?: boolean } | null>(null);
 export const dialog = signal<'' | 'projects' | 'connect' | 'help'>('');
 export const explode = signal(0);
+/** Raised when someone clicks a pin, so the side panel can show the comment. */
+export const pinned = signal(0);
 /** Counts model builds, so results that belong to an older shape can be recognised. */
 export const revision = signal(0);
 /** Set once by the viewport component. */
 export const stage: { viewer?: Viewer } = {};
+
+/** Filled in by the chat, which depends on this file. */
+export const chatHooks: { carry(): Carried | null; leave(): void } = { carry: () => null, leave: () => {} };
+type Carried = { chat: Project['chat']; chatId: string };
 
 export const openComments = computed(() => project.value?.comments.filter((c) => c.status === 'open') ?? []);
 
@@ -45,7 +51,7 @@ export function update(change: Partial<Project>): void {
 export async function flush(): Promise<void> {
   clearTimeout(saveTimer);
   const p = project.value;
-  if (!p?.code && !p?.references.length) return;
+  if (!p?.code && !p?.references.length && !p?.chat.length) return;
   try {
     await db.save(p);
     await db.setSetting('last', p.id);
@@ -132,7 +138,11 @@ export async function restore(id: string, by: Author = 'you') {
   return applyCode(v.code, by, v.message || t('log.sizes'), { values: v.values, kind: 'restore' });
 }
 
-export async function open(p: Project): Promise<void> {
+export async function open(p: Project, byAi = false): Promise<void> {
+  // Projects saved by version 0.1 have no chat yet.
+  p = { ...p, chat: p.chat ?? [], chatId: p.chatId ?? uid() };
+  if (byAi) p = { ...p, ...chatHooks.carry() };
+  else chatHooks.leave();
   if (busy.value !== 'start') busy.value = 'build';
   await flush();
   batch(() => {

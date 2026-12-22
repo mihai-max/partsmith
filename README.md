@@ -1,7 +1,8 @@
 # Partsmith
 
-An open source, self-hosted workshop for parametric 3D models. You describe an object to the AI you already use.
-The AI writes the model over [MCP](https://modelcontextprotocol.io), and your browser builds it. Partsmith needs no API key.
+An open source workshop for parametric 3D models that runs on your own computer. Describe an object in the chat, and the
+AI writes the model while your browser builds it. The chat works with the Claude Code or Codex you are already signed in to,
+or with an API key. Other AI apps can connect over [MCP](https://modelcontextprotocol.io).
 
 Your browser:
 
@@ -10,13 +11,14 @@ Your browser:
 - simulates motion with rigid body physics: hinges, slides, gears, motors, pushes and drops
 - estimates stress and movement under a load
 - writes 3MF, STL and STEP files
-
-- Build guide: grouped parts list, how to make each part, assembly steps with an exploded view, and a PDF with
+- writes a build guide: grouped parts list, how to make each part, assembly steps with an exploded view, and a PDF with
   full-size (1:1) cutting templates and a 50 mm check square. Templates are also available as SVG.
 
 Partsmith is an independent alternative to Claude 3D Builds and is not affiliated with Anthropic.
 
 ![The push-along snail example](docs/images/snail.png)
+
+![The chat after building a model](docs/images/chat.png)
 
 | Motion | Load test | Phone |
 | --- | --- | --- |
@@ -32,7 +34,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8080 and try an example.
+Open http://127.0.0.1:8080, try an example, or write in the chat.
 
 With Docker:
 
@@ -40,11 +42,35 @@ With Docker:
 docker compose up
 ```
 
-This builds the image and opens the same address, on this computer only.
+This builds the image and opens the same address, on this computer only. Claude Code and Codex are not available in the
+chat this way, because they are not in the container. For those, start Partsmith with `npm start`.
 
-## Connect an AI
+## Chat
 
-Press **Connect an AI** in the page. It shows the server address and your key. Keep the tab open while you work:
+Pick an engine under the message box. **Set up engines** shows what is ready and what is missing.
+
+| Engine | What it needs | Who pays |
+| --- | --- | --- |
+| Claude Code | `claude` installed and signed in on this computer | your Claude plan, or whatever you signed in with |
+| Codex | `codex` installed and signed in on this computer | your ChatGPT plan, or whatever you signed in with |
+| Anthropic API | `ANTHROPIC_API_KEY` in `.env` | your API account |
+| OpenAI-compatible API | `OPENAI_BASE_URL` in `.env`, for example `http://127.0.0.1:11434/v1` for Ollama, or `OPENAI_API_KEY` | the endpoint you chose |
+
+**How the local programs are used.** Partsmith starts your own, unmodified `claude` or `codex`, once per message. It never asks
+for, reads or stores your login: you sign in in the terminal. The program can only use the workshop tools below. Its shell,
+file and web tools are switched off, your settings and hooks are not loaded, and if a version offers a tool that cannot be
+switched off, the chat refuses to use it. Your API keys are hidden from it, so it uses the login and not the key.
+
+They are offered only to a browser on the same computer, without a proxy in front and without `PUBLIC_URL`. Anthropic's
+[terms](https://code.claude.com/docs/en/legal-and-compliance) let you use your plan in the unmodified Claude Code, but do not let
+an app route other people's requests through a plan. For anything shared, use an API key.
+
+The engine sees the open project, pictures you attach and pictures of the model. With a local model, nothing leaves your network.
+Conversations are saved with the project in your browser. Claude Code and Codex also keep their own session files.
+
+## Connect another AI app
+
+Any AI app that speaks MCP can use the workshop too. Press **Connect another AI app** in the page. It shows the server address and your key. Keep the tab open while you work:
 the model is built in that tab, not on the server. Whoever has the key can change the project open in that browser,
 so treat it like a password. **New key** disconnects every AI that uses the old one.
 
@@ -93,10 +119,22 @@ Environment variables, all optional. [.env.example](.env.example) lists them too
 | `ALLOWED_HOSTS` | none | More host names to answer to, separated by commas. `localhost`, the name in `PUBLIC_URL` and IP addresses always work. |
 | `ALLOWED_ORIGINS` | none | More web origins whose requests pass the origin check. The server sends no CORS headers, so this alone does not let a web page on another site read the answers. |
 | `MAX_TABS` | `200` | Most browser tabs connected at the same time |
+| `CHAT_ENGINES` | all | Which engines to offer: `claude-code`, `codex`, `anthropic`, `openai`, or `none` |
+| `CLAUDE_BIN`, `CODEX_BIN` | found on the path | Where the programs are |
+| `CLAUDE_CODE_MODELS` | `default,opus,sonnet,haiku` | Choices for Claude Code. `default` keeps the setting of the program. |
+| `CODEX_MODELS` | `default` | Choices for Codex |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | none, `https://api.anthropic.com` | Key and address for the Anthropic API |
+| `ANTHROPIC_MODELS` | `claude-opus-5-6,claude-sonnet-5-6,claude-haiku-5-5` | Choices for the Anthropic API |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | none | Key and address of any endpoint with OpenAI's Chat Completions |
+| `OPENAI_MODELS` | asked from the endpoint | Choices for it |
+| `OPENAI_VISION` | `1` | `0` for models that cannot read pictures |
+
+`npm start` reads these from a file named `.env` in the project folder.
 
 ## Behind a reverse proxy
 
-Partsmith has no user accounts. If the address is public, put a login in front of it. This works with a proxy such as
+Partsmith has no user accounts. If the address is public, put a login in front of it: otherwise anyone who opens the page
+can spend your API keys through the chat. This works with a proxy such as
 Nginx Proxy Manager and a login by Authentik forward auth, or anything similar. That setup has not been tested yet.
 
 1. Set `PUBLIC_URL` to the https address. Without it, the sign-in for connectors hands out `http://` links.
@@ -105,8 +143,8 @@ Nginx Proxy Manager and a login by Authentik forward auth, or anything similar. 
    - `/.well-known/`
    - `/oauth/register`
    - `/oauth/token`
-3. Send everything else through the login, including `/bridge/`, `/oauth/authorize`, `/oauth/check` and `/oauth/approve`.
-4. Turn buffering off for `/bridge/` and `/mcp`. The server sends `X-Accel-Buffering: no`, which nginx follows by default.
+3. Send everything else through the login, including `/chat/`, `/bridge/`, `/oauth/authorize`, `/oauth/check` and `/oauth/approve`.
+4. Turn buffering off for `/bridge/`, `/chat/` and `/mcp`. The server sends `X-Accel-Buffering: no`, which nginx follows by default.
 5. Pass the `Authorization` header on unchanged. Both the tab and the AI use it.
 6. Allow request bodies of 16 MB for `/bridge/`, and at least 300 seconds of read timeout for `/mcp`. A stress test can take that long.
 
@@ -152,10 +190,14 @@ Tested, in Chromium only:
 
 - scripted MCP clients, with the current SDK and with the older SDK for the 2025 protocol. The test supplies what an AI would write.
 - the sandbox, the examples, and saving and opening files
+- the chat with stand-ins for all four engines. The real Claude Code 2.1.355 and Codex 0.179.0 were also run through it, on Linux,
+  but with a mock model behind them: starting, tool calls, pictures and resuming work, the quality of the answers is unknown.
 
 **Not** tested:
 
-- with a live AI model
+- with a live AI model, and with a real Claude or ChatGPT plan
+- on Windows and macOS. The code looks for the programs the way npm installs them on Windows, and CI has a Windows job that has not run yet.
+- the Docker image
 - with the connectors of Claude or ChatGPT
 - in Firefox or Safari
 - on a physical phone

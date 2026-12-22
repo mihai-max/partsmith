@@ -8,7 +8,7 @@ import { Button } from './bits';
 import { CheckPanel } from './CheckPanel';
 import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
 import { LoadPanel } from './LoadPanel';
-import { connectionText, LogPanel } from './LogPanel';
+import { connectionText, SidePanel } from './LogPanel';
 import { MakePanel } from './MakePanel';
 import { MovePanel } from './MovePanel';
 import { ShapePanel } from './ShapePanel';
@@ -102,7 +102,7 @@ export function App() {
       <Header />
       <main class="stage-wrap"><Stage /></main>
       <nav class="tabs" role="tablist" aria-label={t('top.main')}>{tabButton('log')}{PANELS.map((p) => tabButton(p.id))}</nav>
-      <aside class="side log-side" aria-label={t('tabs.log')}><LogPanel /></aside>
+      <aside class="side log-side" aria-label={t('tabs.log')}><SidePanel /></aside>
       <div class="side tool-side" id="tools" role="tabpanel" aria-labelledby={`tab-${active.id}`}><Panel /></div>
       {dialog.value === 'projects' && <ProjectsDialog />}
       {dialog.value === 'connect' && <ConnectDialog />}

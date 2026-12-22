@@ -63,7 +63,7 @@ const TOOLS: Record<string, Tool> = {
     ].filter(Boolean).join('\n'));
   },
   async write_model({ code, message, project_name, new_project }) {
-    if (new_project || !project.value) await open(newProject(project_name || t('project.untitled')));
+    if (new_project || !project.value) await open(newProject(project_name || t('project.untitled')), true);
     // A new design must not inherit slider values that happen to share a name with an old parameter.
     const r = await applyCode(code, 'ai', message, { values: {} });
     if (r.ok && project_name) update({ name: project_name });

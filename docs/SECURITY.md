@@ -50,7 +50,24 @@ Do not open a public issue. Say which version you use and how to repeat the prob
 | The AI is told that text inside a project is data, not instructions. | `server/guide.ts`, `src/app/tools.ts` |
 | The container runs without root, without capabilities and with a read-only file system. | `Dockerfile`, `docker-compose.yml` |
 
+## The chat
+
+The chat can start programs with your login, so it has its own rules. The code is in `server/chat/`.
+
+| Risk | Defence |
+| --- | --- |
+| Someone else uses your Claude or ChatGPT plan | `Chat.allowed` in `index.ts`: only from this computer, only with a local host name, never with proxy headers, never with `PUBLIC_URL` |
+| Another website sends messages | The tab's secret, the origin check and a JSON body that forces a preflight, which is never granted |
+| A project or a model talks the program into running commands or reading files | Built-in tools, hooks, plugins, instruction files and `@file` mentions are off. The first message of the program lists its tools, and anything beyond ours ends the turn before it starts. |
+| Code injection through the command line | Programs start without a shell. Models must be on the server's list. Messages go through standard input. |
+| Keys leak to the program or the browser | The program gets a short list of variables without API keys. The workshop key is passed in the environment, not in arguments or files. Keys are cut from error messages. |
+| Requests to other hosts | Addresses come only from the server's settings. Redirects are refused. |
+| A turn that never ends | 80 tool calls, 40 rounds, 20 minutes, and the whole process group is stopped when you press Stop or close the page |
+| Markup in answers | Answers become text nodes. Links are not clickable. |
+
 ## Tests
+
+`tests/unit/chat.test.ts` covers the rules for the chat, with stand-ins for the two programs.
 
 The end-to-end tests run in Chromium against the real build and server.
 
@@ -90,3 +107,9 @@ container settings. Firefox and Safari have not been tested at all, and the sand
 - **Prompt injection is possible.** Names, notes, code comments and pictures in a project reach the user's AI. The hint
   that they are data does not stop every AI from following them. Be careful with projects from strangers, above all if your AI can use other tools.
 - **The AI's provider sees the project.** Everything a tool returns goes to the AI you connected.
+- Other people with an account on the same computer can open the page and use the chat with your login while the server runs.
+  So can a proxy or tunnel on this computer that rewrites the host name and adds no header of its own.
+- `~/.codex/AGENTS.md` and settings managed by an organisation still apply to Codex and Claude Code.
+- Codex keeps a few harmless tools of its own, such as listing the resources of our MCP server.
+- Anyone who can open a shared server can spend its API keys. Thirty messages a minute per address is the only limit.
+- The switches were checked with Claude Code 2.1.355 and Codex 0.179.0 against a mock model. A later version may behave differently.

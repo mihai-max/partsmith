@@ -12,7 +12,7 @@ import { addPicture } from './LogPanel';
 
 export async function openFile(f: File, intoCurrent = false): Promise<void> {
   if (f.size > LIMITS.importBytes) return say(t('import.big', { mb: LIMITS.importBytes / 1024 / 1024 }), true);
-  if (f.type.startsWith('image/') && !f.name.endsWith('.svg')) return addPicture(f).catch(() => say(t('import.type'), true));
+  if (f.type.startsWith('image/')) return addPicture(f).catch(() => say(t('import.type'), true));
   const bytes = new Uint8Array(await f.arrayBuffer());
   if (f.name.endsWith(PROJECT_EXT)) {
     try {

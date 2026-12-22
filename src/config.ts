@@ -1,7 +1,7 @@
 /** The one place to rename the product. The server and the build scripts read it too. */
 export const APP_NAME = 'Partsmith';
 export const APP_SLUG = 'partsmith';
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 export const PROJECT_EXT = '.partsmith';
 
 /** Limits for code and files that must be treated as hostile. */

@@ -43,6 +43,7 @@ test('pin a comment, let the AI act on it, look at pictures, restore a version',
   await expect(page.locator('.pin')).toHaveCount(0);
   await expect(page.locator('.comments .reply')).toHaveText('The arm is now 140 mm long.');
 
+  await page.getByRole('tab', { name: 'History' }).click();
   // A photo is shrunk and re-encoded before it is stored and shown to the AI.
   await page.locator('.log input[type=file]').setInputFiles({ name: 'sketch.png', mimeType: 'image/png', buffer: png(2400, 1200) });
   await page.getByPlaceholder('What should the AI know').fill('Rough idea of the hook');

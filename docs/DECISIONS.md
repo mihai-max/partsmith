@@ -2,14 +2,27 @@
 
 Newest first. Each entry says what was decided, why, and what would change it.
 
+## The chat runs the user's own Claude Code and Codex (22 December 2026)
+
+Mihai asked for a built-in chat that can use his Claude and ChatGPT plans on his own computer. The server starts the installed,
+unmodified programs in their print modes and gives them the same MCP tools as any other client. There is no login screen and
+no code that touches credentials, because Anthropic's terms do not allow an app to offer a Claude login or to route other
+people's requests through a plan. For the same reason, the local programs are off as soon as the server listens on the network, has
+a public address or sits behind a proxy. There is no setting to override this.
+
+## The chat has a hard stop
+
+A turn ends after 80 tool calls, 40 rounds with an API, or 20 minutes. In a test, Claude Code with a misbehaving model called one tool
+without end.
+
 ## MCP is the way an AI connects (22 December 2026)
 
 Mihai changed the original brief during the build: "it has to be with MCP". The server therefore holds no
 API keys and calls no AI provider. It runs an MCP endpoint, and the AI the user already has (Claude, ChatGPT,
 Claude Code, any MCP client) calls tools that run in the user's browser tab. This removes the key handling and
 the SSRF risk of a provider proxy, and it works with every provider that has an MCP client.
-Consequence: there is no chat box inside the app. Chat happens in the AI client. The tab shows the model, the
-history and the comments. A built-in chat with API keys could be added later behind the same tool layer.
+Version 0.2 added a chat inside the app. It uses the same tools, so nothing here had to change except that the server can
+now hold API keys. The addresses they are sent to come from the server's settings and never from the browser.
 
 ## Stress on voxels with incompatible-mode bricks
 

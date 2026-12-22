@@ -1,6 +1,6 @@
 {
   "name": "partsmith",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -40,9 +40,9 @@
   },
   "scripts": {
     "sandbox": "node scripts/build-sandbox.mjs",
-    "dev": "npm run sandbox && node --watch-path=server server/index.ts & vite",
+    "dev": "npm run sandbox && node scripts/dev.mjs",
     "build": "npm run sandbox && vite build && vite build --config vite.server.config.ts && node scripts/licences.mjs && node scripts/compress.mjs",
-    "start": "node dist-server/index.js",
+    "start": "node --env-file-if-exists=.env dist-server/index.js",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Vec3 } from '../../shared/types';
 import { n, t } from '../i18n';
-import { addComment, busy, dialog, explode, model, openComments, openExample, pickMode, problem, project, selection, stage, tab } from '../store';
+import { addComment, busy, explode, model, openComments, openExample, pickMode, pinned, problem, project, selection, stage, tab } from '../store';
 import { Viewer, type ViewName } from '../viewer';
 import { Button } from './bits';
 
@@ -114,7 +114,7 @@ export function Stage() {
       <svg ref={dims} class="dims" aria-hidden="true" />
       <div class="pins" ref={pins}>
         {m && openComments.value.map((c, i) => (
-          <button key={c.id} class="pin" type="button" data-at={[...c.point, partIndex(c.part)].join()} title={c.text} onClick={() => (tab.value = 'log')} aria-label={`${t('stage.comment')} ${i + 1}: ${c.text}`}>{i + 1}</button>
+          <button key={c.id} class="pin" type="button" data-at={[...c.point, partIndex(c.part)].join()} title={c.text} onClick={() => { tab.value = 'log'; pinned.value++; }} aria-label={`${t('stage.comment')} ${i + 1}: ${c.text}`}>{i + 1}</button>
         ))}
         {commenting && sel && m && (
           <form class="pin-form" data-at={[...sel.point, sel.part].join()} onSubmit={(e) => {
@@ -142,7 +142,7 @@ export function Stage() {
         <div class="empty">
           <h2>{t('stage.emptyTitle')}</h2>
           <p>{t('stage.emptyText')}</p>
-          <div class="row"><Button kind="main" onClick={() => (dialog.value = 'connect')}>{t('ai.connect')}</Button><Button onClick={() => openExample('hinged-box')}>{t('examples.hinged-box.title')}</Button></div>
+          <div class="row"><Button kind="main" onClick={() => openExample('hinged-box')}>{t('examples.hinged-box.title')}</Button></div>
         </div>
       )}
 

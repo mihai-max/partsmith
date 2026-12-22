@@ -1,10 +1,11 @@
 // Bundles the sandbox workers and writes sandbox.html with a policy that names the one allowed script by hash.
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'vite';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const vendor = join(root, 'public/vendor');
 rmSync(vendor, { recursive: true, force: true });
 mkdirSync(join(vendor, 'sandbox'), { recursive: true });

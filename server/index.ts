@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_NAME } from '../src/config.ts';
+import { Chat, readChatConfig, type ChatConfig } from './chat/index.ts';
 import { BODY, hostAllowed, originAllowed, readConfig, type ServerConfig } from './env.ts';
 import { mcpHandler } from './mcp.ts';
 import { checkRequest, Codes, metadata, register } from './oauth.ts';
@@ -57,12 +58,13 @@ class RateLimit {
   }
 }
 
-export function createApp(cfg: ServerConfig, dir: string): { server: Server; workspaces: Workspaces } {
+export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig = readChatConfig({ CHAT_ENGINES: 'none' }, cfg)): { server: Server; workspaces: Workspaces; chat: Chat } {
   const files = new StaticFiles(dir);
   const workspaces = new Workspaces(cfg.maxTabs);
   const mcp = mcpHandler(workspaces);
+  const chat = new Chat(chatConfig, workspaces);
   const codes = new Codes();
-  const perToken = new RateLimit(240), oauthLimit = new RateLimit(60);
+  const perToken = new RateLimit(240), oauthLimit = new RateLimit(60), chatLimit = new RateLimit(30);
   const reply = (res: ServerResponse, status: number, value: object, extra: Record<string, string> = {}) =>
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }).end(JSON.stringify(value));
 
@@ -85,7 +87,7 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
     if (!URL.canParse(req.url ?? '/', 'http://x')) throw new HttpError(400, 'Invalid address.');
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const base = cfg.publicUrl?.origin ?? `http://${hostHeader}`;
-    const dynamic = path === '/mcp' || path.startsWith('/bridge/') || path.startsWith('/oauth/');
+    const dynamic = path === '/mcp' || path.startsWith('/bridge/') || path.startsWith('/chat/') || path.startsWith('/oauth/');
     if (dynamic && path !== '/oauth/authorize' && !originAllowed(cfg, req.headers.origin, hostHeader)) throw new HttpError(403, 'This origin is not allowed.');
 
     if (path === '/mcp') return serveMcp(req, res, base);
@@ -105,6 +107,18 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
       const m = await json(req, BODY.result);
       if (typeof m?.id !== 'string') throw new HttpError(400, 'Missing id.');
       return void reply(res, workspaces.settle(secret, m.id, m.result) ? 200 : 404, {});
+    }
+
+    if (path === '/chat/engines' || path === '/chat/send') {
+      if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+      const secret = bearer(req);
+      if (!isSecret(secret)) throw new HttpError(401, 'Unknown workspace.');
+      const m = await json(req, path === '/chat/send' ? BODY.result : BODY.small);
+      if (path === '/chat/send' && !chatLimit.ok(req.socket.remoteAddress ?? '')) throw new HttpError(429, 'Too many messages. Wait a minute.');
+      if (path === '/chat/engines') return void reply(res, 200, { engines: await chat.list(req, m?.fresh === true) });
+      const a = server.address();
+      const port = a && typeof a === 'object' ? a.port : cfg.port;
+      return chat.send(req, res, secret, m, `http://${cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host === '0.0.0.0' ? '127.0.0.1' : cfg.host}:${port}/mcp`);
     }
 
     if (path.startsWith('/.well-known/oauth-protected-resource')) return void reply(res, 200, metadata.resource(base));
@@ -169,20 +183,22 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
     res.end();
   }
 
-  return { server, workspaces };
+  return { server, workspaces, chat };
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const cfg = readConfig();
   const dir = process.env.STATIC_DIR ?? join(dirname(fileURLToPath(import.meta.url)), import.meta.filename.endsWith('.ts') ? '../dist' : '../dist');
-  const { server, workspaces } = createApp(cfg, dir);
+  const { server, workspaces, chat } = createApp(cfg, dir, readChatConfig(process.env, cfg));
   server.listen(cfg.port, cfg.host, () => {
     const a = server.address();
     const port = typeof a === 'object' && a ? a.port : cfg.port;
     console.log(`${APP_NAME} is running at ${cfg.publicUrl?.origin ?? `http://${cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host === '0.0.0.0' ? 'localhost' : cfg.host}:${port}`}`);
   });
-  for (const s of ['SIGINT', 'SIGTERM'] as const)
+  // SIGHUP comes when the terminal window is closed.
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
     process.on(s, () => {
+      chat.close();
       workspaces.closeAll();
       server.close(() => process.exit(0));
       setTimeout(() => process.exit(0), 3000).unref();

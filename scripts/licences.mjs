@@ -1,8 +1,9 @@
 // Collects the licence texts of everything that is shipped into dist/licences.txt and THIRD_PARTY_LICENSES.
+import { fileURLToPath } from 'node:url';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const seen = new Map();
 const add = (name, from) => {

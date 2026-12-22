@@ -1,6 +1,6 @@
 {
   "tabs": {
-    "log": "Log",
+    "log": "Chat",
     "shape": "Shape",
     "check": "Check",
     "move": "Move",
@@ -54,17 +54,17 @@
     }
   },
   "ai": {
-    "connect": "Connect an AI",
+    "connect": "Connect another AI app",
     "offline": "Server not reachable",
     "connecting": "Connecting…",
-    "waiting": "No AI connected",
+    "waiting": "Connect another AI app",
     "linked": "{client} is connected",
     "someone": "An AI",
     "working": "{client} is working: {tool}",
     "replaced": "Another tab has taken over the connection.",
     "takeover": "Use this tab",
-    "title": "Connect your AI",
-    "intro": "You design by talking to an AI you already use. It reaches this tab through MCP, so {app} needs no API key. Keep this tab open while you work.",
+    "title": "Connect another AI app",
+    "intro": "Any AI app that speaks MCP can use this workshop, for example Claude on another device. It works in this tab, so keep it open. For the chat on the left you need none of this.",
     "url": "Server address",
     "key": "Your key",
     "copy": "Copy",
@@ -102,13 +102,13 @@
     "current": "Current",
     "comments": "Comments on the model",
     "noComments": "Press “Comment” below the model, then click a spot to pin one.",
-    "waiting": "Waiting for the AI. Tell it: “Read my comments.”",
     "remove": "Remove",
     "done": "Done",
     "pictures": "Pictures",
     "addPicture": "Add a photo or sketch",
     "picturesHint": "Your AI can look at these when you ask it to.",
-    "pictureNote": "What should the AI know about this picture?"
+    "pictureNote": "What should the AI know about this picture?",
+    "waitingChat": "Send them with the button in the chat, or tell your own AI: “Read my comments.”"
   },
   "stage": {
     "label": "3D model. Arrow keys turn it, plus and minus zoom, 0 fits it.",
@@ -123,7 +123,7 @@
     "building": "Building…",
     "starting": "Loading the geometry engine…",
     "emptyTitle": "Nothing here yet",
-    "emptyText": "Open an example, import a file, or connect your AI and describe what you need.",
+    "emptyText": "Open an example, import a file, or describe what you need in the chat.",
     "commentHint": "Click the spot you want to comment on.",
     "commentHere": "Comment on {part}",
     "commentText": "What should change here?",
@@ -388,5 +388,80 @@
     "Cardboard": "Cardboard",
     "Aluminium": "Aluminium",
     "Steel": "Steel"
+  },
+  "chat": {
+    "title": "Chat",
+    "history": "History",
+    "label": "Message to the AI",
+    "placeholder": "Describe what you need, or what should change",
+    "offPlaceholder": "Set up an engine below to start",
+    "send": "Send",
+    "stop": "Stop",
+    "attach": "Add a photo or sketch",
+    "pick": "Engine and model",
+    "more": "Set up engines…",
+    "noEngine": "No engine yet",
+    "looking": "Looking…",
+    "ready": "Ready to use",
+    "startTitle": "What shall we make?",
+    "idea": {
+      "hook": "A hook for headphones that clips onto a 20 mm table edge",
+      "change": "Make this 10 % smaller and round the outer edges",
+      "check": "Check whether this prints well and fix what does not"
+    },
+    "withPictures": "With: {names}",
+    "steps": "Steps: {n}",
+    "failed": "did not work",
+    "thinking": "Thinking…",
+    "sendComments": "Send comments to the AI ({n})",
+    "workComments": "Please work through my open comments on the model.",
+    "engine": {
+      "claude-code": "Claude Code (your sign-in)",
+      "codex": "Codex (your sign-in)",
+      "anthropic": "Anthropic API (key)",
+      "openai": "OpenAI-compatible API"
+    },
+    "tool": {
+      "get_project": "Reading the project",
+      "write_model": "Building the model",
+      "edit_model": "Changing the model",
+      "set_parameters": "Changing sizes",
+      "view_model": "Looking at the model",
+      "check_printability": "Checking the print",
+      "simulate_motion": "Simulating the motion",
+      "stress_test": "Testing the load",
+      "get_comments": "Reading your comments",
+      "resolve_comment": "Closing a comment",
+      "get_references": "Looking at your pictures",
+      "list_versions": "Reading the history",
+      "restore_version": "Restoring a version",
+      "modelling_guide": "Reading the guide"
+    },
+    "problem": {
+      "not-installed": "{engine} was not found on this computer.",
+      "signin": "{engine} is not signed in. Open a terminal, sign in there, then send the message again.",
+      "no-key": "There is no key for {engine} on the server.",
+      "key": "The provider refused the key.",
+      "limit": "The usage limit is reached or the service is busy. Try again later or pick another engine.",
+      "network": "The connection failed.",
+      "engine": "{engine} stopped with an error.",
+      "unsafe": "This version of {engine} offers tools that cannot be switched off, so it was not started. Update it or use another engine.",
+      "busy": "Another chat is still running in this browser.",
+      "long": "This took too many steps or became too long, so it was stopped. Write “go on” to continue.",
+      "cut": "The connection broke before the answer was complete.",
+      "stopped": "Stopped."
+    },
+    "setup": {
+      "title": "Engines",
+      "none": "Choose what answers in this chat",
+      "install": "Not installed. Run this in a terminal, start it once and sign in:",
+      "signin": "Installed, but not signed in. Run this in a terminal:",
+      "update": "This version is not supported. Update it:",
+      "remote": "Claude Code and Codex are only offered when this page runs on your own computer, without a proxy.",
+      "anthropic": "Add ANTHROPIC_API_KEY to the .env file and restart the server.",
+      "openai": "Add OPENAI_BASE_URL (for example http://127.0.0.1:11434/v1 for Ollama) or OPENAI_API_KEY to the .env file and restart the server.",
+      "unreachable": "No models at {host}. Is it running?",
+      "again": "Look again"
+    }
   }
 }

@@ -1,7 +1,8 @@
 import * as z from 'zod';
 import { LIMITS } from '../src/config.ts';
 
-const vec = z.tuple([z.number(), z.number(), z.number()]);
+// A list of three numbers instead of a tuple: not every model provider accepts tuple schemas.
+const vec = z.array(z.number()).length(3);
 const code = z.string().max(LIMITS.codeChars);
 
 export interface ToolSpec {

@@ -27,6 +27,19 @@ export interface Comment {
   reply?: string;
 }
 export interface Reference { id: string; name: string; mime: string; bytes: Uint8Array; note: string }
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'ai';
+  at: number;
+  text: string;
+  /** Names of pictures sent along. */
+  pictures: string[];
+  tools: { id: string; name: string; state: 'start' | 'done' | 'failed' }[];
+  engine?: string;
+  problem?: { code: string; message: string };
+  /** Came with a project file. It is shown, but never passed to an AI as something the user said. */
+  imported?: true;
+}
 export interface Project {
   id: string;
   schema: 1;
@@ -40,6 +53,9 @@ export interface Project {
   assets: AssetRef[];
   references: Reference[];
   printer: string;
+  chat: ChatMessage[];
+  /** Names the conversation towards the server. It never leaves this browser and changes when a project file is opened. */
+  chatId: string;
 }
 
 export const uid = (): string => {
@@ -52,7 +68,7 @@ export function newProject(name: string, code = '', by: Author = 'you', message 
   return {
     id: uid(), schema: 1, name, createdAt: now, updatedAt: now, code, values: {},
     versions: code ? [{ id: uid(), at: now, by, kind: 'model', message, code, values: {} }] : [],
-    comments: [], assets: [], references: [], printer: 'bed-256',
+    comments: [], assets: [], references: [], printer: 'bed-256', chat: [], chatId: uid(),
   };
 }
 
@@ -61,7 +77,7 @@ export function packProject(p: Project): Uint8Array {
   const files: Record<string, Uint8Array> = {};
   p.assets.forEach((a, i) => (files[`assets/${i}`] = a.bytes));
   p.references.forEach((r, i) => (files[`references/${i}`] = r.bytes));
-  const { assets, references, ...rest } = p;
+  const { assets, references, chatId: _private, ...rest } = p;
   files['project.json'] = strToU8(JSON.stringify({
     format: APP_SLUG, ...rest,
     assets: assets.map((a) => a.name),
@@ -98,6 +114,13 @@ export function unpackProject(bytes: Uint8Array): Project {
     comments: arr(j.comments, 500).map((c) => ({
       id: uid(), at: when(c?.at), part: s(c?.part, 80), face: n(c?.face, 0), faceInfo: s(c?.faceInfo, 300), point: vec(c?.point), normal: vec(c?.normal),
       text: s(c?.text, 4000), status: c?.status === 'done' ? ('done' as const) : ('open' as const), reply: c?.reply === undefined ? undefined : s(c.reply, 4000),
+    })),
+    chatId: uid(),
+    chat: arr(j.chat, 500).map((m) => ({
+      id: uid(), imported: true as const, role: m?.role === 'ai' ? ('ai' as const) : ('user' as const), at: when(m?.at), text: s(m?.text, 60_000),
+      pictures: arr(m?.pictures, 6).map((x) => s(x, 200)), engine: m?.engine === undefined ? undefined : s(m.engine, 20),
+      tools: arr(m?.tools, 100).map((t) => ({ id: uid(), name: s(t?.name, 60), state: t?.state === 'failed' ? ('failed' as const) : ('done' as const) })),
+      problem: m?.problem ? { code: s(m.problem.code, 20), message: s(m.problem.message, 600) } : undefined,
     })),
     assets: arr(j.assets, 100).map((name, i) => ({ name: s(name, 200, `file-${i}`), bytes: files[`assets/${i}`] ?? new Uint8Array() })),
     references: arr(j.references, 50).filter((r) => IMAGE.includes(r?.mime)).map((r, i) => ({ id: uid(), name: s(r.name, 200), mime: r.mime, note: s(r.note, 2000), bytes: files[`references/${i}`] ?? new Uint8Array() })),
