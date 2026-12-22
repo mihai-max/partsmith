@@ -18,7 +18,7 @@ const add = (name, from) => {
 };
 const pkg = read(join(root, 'package.json'));
 for (const d of Object.keys(pkg.dependencies)) add(d, root);
-for (const d of ['@fontsource/barlow', '@fontsource/barlow-semi-condensed']) add(d, root);
+for (const d of ['@fontsource-variable/atkinson-hyperlegible-next']) add(d, root);
 const list = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 const intro = `Third-party software shipped with this project\n\n${list.map((l) => `${l.name} ${l.version}: ${l.licence}`).join('\n')}\n
 replicad-opencascadejs is a WebAssembly build of Open CASCADE Technology under the LGPL 2.1. It is shipped unmodified as the

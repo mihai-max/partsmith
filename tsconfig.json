@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "jsxImportSource": "preact", "strict": true, "noEmit": true, "skipLibCheck": true, "resolveJsonModule": true,
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": false, "noUnusedLocals": true, "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "tests", "*.ts"]
+  "include": ["src", "server", "desktop", "tests", "*.ts"]
 }

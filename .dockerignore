@@ -3,6 +3,8 @@
 node_modules
 dist
 dist-server
+dist-desktop
+release
 public/vendor
 public/sandbox.html
 test-results

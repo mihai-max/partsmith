@@ -1,6 +1,6 @@
 {
   "name": "partsmith",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -9,6 +9,7 @@
     "@preact/signals": "^2.12.0",
     "acorn": "8.19.2",
     "fflate": "^0.8.4",
+    "lucide-preact": "1.95.0",
     "manifold-3d": "^4.0.0",
     "preact": "^11.3.0",
     "replicad": "^1.2.2",
@@ -18,13 +19,14 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@fontsource/barlow": "5.3.1",
-    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
@@ -42,6 +44,8 @@
     "sandbox": "node scripts/build-sandbox.mjs",
     "dev": "npm run sandbox && node scripts/dev.mjs",
     "build": "npm run sandbox && vite build && vite build --config vite.server.config.ts && node scripts/licences.mjs && node scripts/compress.mjs",
+    "desktop": "npm run build && node scripts/desktop-build.mjs && electron dist-desktop/app",
+    "desktop:dist": "npm run build && node scripts/desktop-build.mjs && node scripts/desktop-dist.mjs",
     "start": "node --env-file-if-exists=.env dist-server/index.js",
     "check": "tsc --noEmit",
     "test": "vitest run",
