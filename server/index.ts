@@ -6,7 +6,7 @@ import { BODY, hostAllowed, originAllowed, readConfig, type ServerConfig } from 
 import { mcpHandler } from './mcp.ts';
 import { checkRequest, Codes, metadata, register } from './oauth.ts';
 import { StaticFiles } from './static.ts';
-import { isSecret, isToken, Workspaces } from './workspaces.ts';
+import { hashToken, isSecret, isToken, Workspaces } from './workspaces.ts';
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -15,7 +15,9 @@ class HttpError extends Error {
 async function body(req: IncomingMessage, limit: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const c of req) {
+  if (Number(req.headers['content-length'] ?? 0) > limit) throw new HttpError(413, 'Too large.');
+  // Keep the socket open when we stop early, so that the client still gets the answer.
+  for await (const c of req.iterator({ destroyOnReturn: false })) {
     if ((size += c.length) > limit) throw new HttpError(413, 'Too large.');
     chunks.push(c);
   }
@@ -33,17 +35,23 @@ async function json(req: IncomingMessage, limit: number): Promise<any> {
 }
 const bearer = (req: IncomingMessage) => /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
 
-/** A token bucket per key. Old keys are dropped, so the map cannot grow without end. */
+/**
+ * A token bucket per key, least recently used first. A full map drops the oldest key. It must not
+ * refuse new ones: tokens are free to invent, so that would let anyone lock everybody out.
+ */
 class RateLimit {
   private seen = new Map<string, { n: number; at: number }>();
   constructor(private readonly perMinute: number) {}
   ok(key: string): boolean {
     const now = Date.now();
-    if (this.seen.size > 5000) for (const [k, v] of this.seen) if (now - v.at > 60_000) this.seen.delete(k);
-    if (this.seen.size > 20_000) return false;
+    for (const [k, v] of this.seen) {
+      if (now - v.at <= 60_000 && this.seen.size < 20_000) break;
+      this.seen.delete(k);
+    }
     const s = this.seen.get(key) ?? { n: this.perMinute, at: now };
     s.n = Math.min(this.perMinute, s.n + ((now - s.at) / 60_000) * this.perMinute) - 1;
     s.at = now;
+    this.seen.delete(key);
     this.seen.set(key, s);
     return s.n >= 0;
   }
@@ -64,7 +72,8 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
       const known = e instanceof HttpError;
       // Bodies and headers hold tokens and private designs, so only the kind of error is logged.
       if (!known) console.error(`${req.method} ${String(req.url).split('?')[0]}: ${e?.name ?? 'Error'}`);
-      reply(res, known ? e.status : 500, { error: known ? e.message : 'Internal error.' });
+      // Without "close" node would keep reading a body that we refused.
+      reply(res, known ? e.status : 500, { error: known ? e.message : 'Internal error.' }, req.complete ? {} : { Connection: 'close' });
     });
   });
   server.requestTimeout = 120_000;
@@ -73,8 +82,8 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const hostHeader = req.headers.host ?? '';
     if (!hostAllowed(cfg, req.headers.host)) throw new HttpError(403, `This host name is not allowed. Set PUBLIC_URL or ALLOWED_HOSTS on the server.`);
-    const url = new URL(req.url ?? '/', 'http://x');
-    const path = url.pathname;
+    if (!URL.canParse(req.url ?? '/', 'http://x')) throw new HttpError(400, 'Invalid address.');
+    const path = new URL(req.url ?? '/', 'http://x').pathname;
     const base = cfg.publicUrl?.origin ?? `http://${hostHeader}`;
     const dynamic = path === '/mcp' || path.startsWith('/bridge/') || path.startsWith('/oauth/');
     if (dynamic && path !== '/oauth/authorize' && !originAllowed(cfg, req.headers.origin, hostHeader)) throw new HttpError(403, 'This origin is not allowed.');
@@ -91,6 +100,8 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
         if (!workspaces.open(secret, res)) throw new HttpError(503, 'Too many open tabs on this server.');
         return;
       }
+      // Checked before the body: secrets are free to invent and results may be large.
+      if (!workspaces.waiting(secret)) throw new HttpError(404, 'Nothing is waiting for an answer.');
       const m = await json(req, BODY.result);
       if (typeof m?.id !== 'string') throw new HttpError(400, 'Missing id.');
       return void reply(res, workspaces.settle(secret, m.id, m.result) ? 200 : 404, {});
@@ -135,7 +146,7 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
       req.resume();
       return void reply(res, 401, { error: 'invalid_token' }, { 'WWW-Authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
     }
-    if (!perToken.ok(token)) throw new HttpError(429, 'Too many requests.');
+    if (!perToken.ok(hashToken(token))) throw new HttpError(429, 'Too many requests.');
     const abort = new AbortController();
     res.on('close', () => abort.abort());
     const headers = new Headers();
@@ -144,12 +155,17 @@ export function createApp(cfg: ServerConfig, dir: string): { server: Server; wor
     const raw = hasBody ? await body(req, BODY.mcp) : undefined;
     const request = new Request(`${base}/mcp`, { method: req.method, headers, body: raw as any, signal: abort.signal });
     if (raw && raw.length < 20_000) {
-      const name = /"clientInfo"\s*:\s*\{[^}]*?"name"\s*:\s*"([^"\\]{1,60})"/.exec(raw.toString('utf8'))?.[1];
-      if (name) workspaces.notice(token, name);
+      let name: unknown;
+      try { name = JSON.parse(raw.toString('utf8'))?.params?.clientInfo?.name; } catch { /* the handler reports it */ }
+      if (typeof name === 'string' && name) workspaces.notice(token, name.slice(0, 60));
     }
     const r = await mcp.fetch(request, { authInfo: { token, clientId: 'workspace', scopes: [], extra: { url: base } } });
     res.writeHead(r.status, { ...Object.fromEntries(r.headers), 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
-    if (r.body) for await (const chunk of r.body as any) if (!res.write(chunk)) await new Promise((ok) => (res.once('drain', ok), res.once('close', ok)));
+    if (r.body) for await (const chunk of r.body as any) {
+      // After a disconnect neither event below would ever fire.
+      if (res.destroyed) break;
+      if (!res.write(chunk) && !res.destroyed) await new Promise((ok) => (res.once('drain', ok), res.once('close', ok)));
+    }
     res.end();
   }
 

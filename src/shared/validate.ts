@@ -13,6 +13,8 @@ const num = (v: unknown, what: string, lo = -1e9, hi = 1e9): number => (typeof v
 const vec = (v: unknown, what: string): Vec3 => (Array.isArray(v) && v.length === 3 ? [num(v[0], what), num(v[1], what), num(v[2], what)] : bad(what));
 const list = (v: unknown, max: number, what: string): any[] => (Array.isArray(v) && v.length <= max ? v : bad(what));
 const oneOf = <T extends string>(v: unknown, o: readonly T[], what: string): T => (o.includes(v as T) ? (v as T) : bad(what));
+// The type check matters: test() alone would also accept ['#ffffff'].
+const color = (v: unknown): string => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : bad('colour'));
 
 function floats(v: unknown, what: string, multiple: number): Float32Array {
   if (!(v instanceof Float32Array) || v.length % multiple) return bad(what);
@@ -48,7 +50,7 @@ export function checkModel(raw: any): ModelData {
     names.add(name);
     return {
       name, mesh,
-      color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : bad('colour'),
+      color: color(p.color),
       process: oneOf(p.process, ['print', 'cut', 'buy'] as const, 'process'),
       material: str(p.material, 60, 'material'), note: str(p.note, 1000, 'note'),
       kind: oneOf(p.kind, ['solid', 'mesh'] as const, 'kind'),
@@ -111,7 +113,7 @@ export function checkError(raw: any): ModelError {
 export function checkSimpleMeshes(raw: unknown): { name: string; color: string; mesh: { positions: Float32Array; indices: Uint32Array } }[] {
   return list(raw, LIMITS.parts, 'mesh list').map((p) => {
     const positions = floats(p?.mesh?.positions, 'mesh', 3);
-    return { name: str(p.name, 80, 'part name'), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : bad('colour'), mesh: { positions, indices: uints(p.mesh.indices, 'mesh', positions.length / 3) } };
+    return { name: str(p.name, 80, 'part name'), color: color(p.color), mesh: { positions, indices: uints(p.mesh.indices, 'mesh', positions.length / 3) } };
   });
 }
 

@@ -1,0 +1,18 @@
+Partsmith
+Copyright 2026 The Partsmith contributors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes third-party software. The main parts are:
+
+- replicad-opencascadejs, a WebAssembly build of Open CASCADE Technology.
+  LGPL-2.1. Shipped unmodified as separate files in
+  vendor/replicad-opencascadejs/, which you may replace with your own build.
+  Source: https://github.com/sgenoud/replicad and https://dev.opencascade.org
+- replicad. MIT.
+- MuJoCo (@mujoco/mujoco). Apache-2.0.
+- Manifold (manifold-3d). Apache-2.0.
+- three.js. MIT.
+- Barlow and Barlow Semi Condensed fonts. SIL Open Font License 1.1.
+
+The full list with all licence texts is in THIRD_PARTY_LICENSES.

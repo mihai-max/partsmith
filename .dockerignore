@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+dist
+dist-server
+public/vendor
+public/sandbox.html
+test-results
+playwright-report
+tests
+docs
+*.log
+.env
+.env.*
+Dockerfile
+docker-compose.yml
+.DS_Store

@@ -171,6 +171,10 @@ h3 { font-size: 1rem; font-weight: 600; margin: 0; }
 .legend .over .chip { background: #c4281c; }
 progress { width: 100%; accent-color: var(--blue); }
 
+.bom li { padding: 10px 0; border-bottom: 1px solid var(--inset); overflow-wrap: anywhere; }
+.bom .num { display: block; }
+.step { display: grid; gap: 8px; }
+
 /* Log */
 .link { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .link .btn { grid-column: 1 / -1; justify-self: start; }

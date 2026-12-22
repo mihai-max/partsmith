@@ -142,7 +142,8 @@ export async function runTool(name: string, args: any): Promise<ToolAnswer> {
   const fn = Object.hasOwn(TOOLS, name) ? TOOLS[name] : undefined;
   if (!fn) return text(`The open tab does not know the tool "${name}". Ask the user to reload the page.`, true);
   try {
-    for (let i = 0; busy.value === 'start' && i < 100; i++) await new Promise((ok) => setTimeout(ok, 200));
+    // A project that is still opening or building must finish first, or the answer would describe the old one.
+    for (let i = 0; busy.value && i < 200; i++) await new Promise((ok) => setTimeout(ok, 200));
     const a = await fn(args);
     if (openComments.value.length && !['get_comments', 'get_project', 'resolve_comment'].includes(name))
       a.content.push({ type: 'text', text: `The user has ${openComments.value.length} open comment(s) on the model. Read them with get_comments.` });

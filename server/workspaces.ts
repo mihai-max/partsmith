@@ -10,6 +10,7 @@ import * as z from 'zod';
 const SECRET = /^pst_[A-Za-z0-9_-]{43}$/;
 const TOKEN = /^psm_[A-Za-z0-9_-]{43}$/;
 const sha = (s: string) => createHash('sha256').update(s).digest('base64url');
+export const hashToken = sha;
 
 export const deriveToken = (secret: string) => `psm_${sha(`mcp\0${secret}`)}`;
 export const isSecret = (s: string | undefined): s is string => !!s && SECRET.test(s);
@@ -79,6 +80,10 @@ export class Workspaces {
       tab.pending.set(id, { resolve, timer });
       tab.res.write(`${JSON.stringify({ type: 'call', id, tool, args })}\n`);
     });
+  }
+
+  waiting(secret: string): boolean {
+    return !!this.tabs.get(sha(deriveToken(secret)))?.pending.size;
   }
 
   /** The tab side answers. Returns false for unknown ids. */

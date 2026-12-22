@@ -1,0 +1,21 @@
+services:
+  partsmith:
+    build: .
+    image: partsmith
+    restart: unless-stopped
+    # Only this computer can reach the port. Put a reverse proxy with https in front to open it up.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Optional settings, see .env.example. HOST and PORT below win over the file.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      # PUBLIC_URL: https://parts.example.org
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

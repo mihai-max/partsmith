@@ -133,6 +133,7 @@ export async function restore(id: string, by: Author = 'you') {
 }
 
 export async function open(p: Project): Promise<void> {
+  if (busy.value !== 'start') busy.value = 'build';
   await flush();
   batch(() => {
     project.value = p;

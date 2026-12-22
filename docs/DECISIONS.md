@@ -11,6 +11,22 @@ the SSRF risk of a provider proxy, and it works with every provider that has an 
 Consequence: there is no chat box inside the app. Chat happens in the AI client. The tab shows the model, the
 history and the comments. A built-in chat with API keys could be added later behind the same tool layer.
 
+## Stress on voxels with incompatible-mode bricks
+
+Plain 8-node bricks bend far too stiffly when a wall is one or two cells thick. Bricks with incompatible modes do not,
+and they cost nothing extra because all cells share one matrix. Multigrid cuts the solver to about 10 iterations.
+Peaks at holes come out up to about 10 % too low; the README says so.
+
+## Joints carry the load between moving parts, not contacts
+
+In the motion simulation, contacts between the two sides of a joint or a gear pair are off. Simplified contact shapes
+would jam the bearing. Collisions of real shapes over the joint range are found by the print check instead.
+
+## Pushing to GitHub
+
+The repository held Mihai's README commit. He approved a push on 22 December 2026, but the build session had no write
+access to it, so the code was handed over as a zip and a git bundle.
+
 ## Tool calls run in the browser tab
 
 AI-written code never runs on the server. The tab keeps one HTTP stream open to the server, receives tool calls

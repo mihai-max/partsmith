@@ -83,7 +83,7 @@ describe('hostile and unusual files', () => {
   });
   it('stops component loops', () => {
     const xml = '<model unit="millimeter"><resources><object id="1"><components><component objectid="1"/><component objectid="1"/></components></object></resources><build><item objectid="1"/></build></model>';
-    expect(() => read3mf(zipSync({ 'a.model': strToU8(xml) }), 'n')).toThrow('no printable objects');
+    expect(() => read3mf(zipSync({ 'a.model': strToU8(xml) }), 'n')).toThrow('nested too deeply');
   });
   it('reads units, transforms and nested components', () => {
     const xml = '<model unit="inch"><resources><object id="1" name="T"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object><object id="2"><components><component objectid="1" transform="1 0 0 0 1 0 0 0 1 1 0 0"/></components></object></resources><build><item objectid="2" transform="0 1 0 -1 0 0 0 0 1 0 0 2"/></build></model>';

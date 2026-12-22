@@ -29,11 +29,14 @@ function sameRedirect(registered: string, given: string): boolean {
   return a.href === b.href;
 }
 
+/** Control, zero-width and direction characters could make the consent page say something else. */
+const cleanName = (s?: string) => s?.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').trim().slice(0, 80) || 'Unnamed client';
+
 /** The client id carries the registration. Signing it would add nothing: anyone may register anything, the user decides. */
 export function register(body: unknown): { status: number; body: object } {
   const r = Registration.safeParse(body);
   if (!r.success || !r.data.redirect_uris.every(redirectOk)) return { status: 400, body: { error: 'invalid_redirect_uri', error_description: 'Use https, or http on localhost.' } };
-  const client: Client = { name: r.data.client_name?.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 80) || 'Unnamed client', redirects: r.data.redirect_uris };
+  const client: Client = { name: cleanName(r.data.client_name), redirects: r.data.redirect_uris };
   return {
     status: 201,
     body: { client_id: `c1.${Buffer.from(JSON.stringify(client)).toString('base64url')}`, client_name: client.name, redirect_uris: client.redirects, token_endpoint_auth_method: 'none', grant_types: ['authorization_code'], response_types: ['code'] },
@@ -44,7 +47,8 @@ export function readClient(id: unknown): Client | undefined {
   if (typeof id !== 'string' || !id.startsWith('c1.') || id.length > 9000) return;
   try {
     const c = z.object({ name: z.string().max(80), redirects: z.array(z.string()).min(1).max(10) }).parse(JSON.parse(Buffer.from(id.slice(3), 'base64url').toString()));
-    return c.redirects.every(redirectOk) ? c : undefined;
+    // Anyone can write a client id by hand, so the name is cleaned here too.
+    return c.redirects.every(redirectOk) ? { ...c, name: cleanName(c.name) } : undefined;
   } catch { return; }
 }
 
@@ -86,7 +90,9 @@ export class Codes {
     const c = this.codes.get(key);
     this.codes.delete(key);
     if (!c || c.until < Date.now() || c.client !== form.get('client_id') || c.redirect !== form.get('redirect_uri')) return fail('invalid_grant');
-    const got = Buffer.from(createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url'));
+    const verifier = form.get('code_verifier') ?? '';
+    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return fail('invalid_grant');
+    const got = Buffer.from(createHash('sha256').update(verifier).digest('base64url'));
     const want = Buffer.from(c.challenge);
     if (got.length !== want.length || !timingSafeEqual(got, want)) return fail('invalid_grant');
     return { status: 200, body: { access_token: c.token, token_type: 'Bearer' } };

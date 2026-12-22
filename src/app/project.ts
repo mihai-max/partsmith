@@ -78,23 +78,25 @@ export function unpackProject(bytes: Uint8Array): Project {
   if (!files['project.json']) throw new Error('not-a-project');
   const j = JSON.parse(strFromU8(files['project.json']));
   if (j?.format !== APP_SLUG || j.schema !== 1) throw new Error('not-a-project');
+  const now = Date.now();
   const s = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
   const n = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  // Outside this range every date formatter throws, and the project could not be shown again.
+  const when = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 8.64e15 ? v : now);
   const arr = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : []);
   const vec = (v: unknown): Vec3 => (Array.isArray(v) ? [n(v[0], 0), n(v[1], 0), n(v[2], 0)] : [0, 0, 0]);
   const values = (v: unknown): Record<string, ParamValue> =>
     Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 100).filter(([, x]) => ['string', 'boolean'].includes(typeof x) || Number.isFinite(x))) as Record<string, ParamValue>;
-  const now = Date.now();
   return {
-    id: uid(), schema: 1, name: s(j.name, 120, 'Project') || 'Project', createdAt: n(j.createdAt, now), updatedAt: now,
+    id: uid(), schema: 1, name: s(j.name, 120, 'Project') || 'Project', createdAt: when(j.createdAt), updatedAt: now,
     code: s(j.code, LIMITS.codeChars), values: values(j.values), printer: s(j.printer, 40, 'bed-256'),
     versions: arr(j.versions, 500).map((v) => ({
-      id: uid(), at: n(v?.at, now), by: (['ai', 'you', 'example', 'import'] as const).find((b) => b === v?.by) ?? 'you',
+      id: uid(), at: when(v?.at), by: (['ai', 'you', 'example', 'import'] as const).find((b) => b === v?.by) ?? 'you',
       kind: (['model', 'sizes', 'restore'] as const).find((b) => b === v?.kind) ?? 'model',
       message: s(v?.message, 2000), code: s(v?.code, LIMITS.codeChars), values: values(v?.values),
     })),
     comments: arr(j.comments, 500).map((c) => ({
-      id: uid(), at: n(c?.at, now), part: s(c?.part, 80), face: n(c?.face, 0), faceInfo: s(c?.faceInfo, 300), point: vec(c?.point), normal: vec(c?.normal),
+      id: uid(), at: when(c?.at), part: s(c?.part, 80), face: n(c?.face, 0), faceInfo: s(c?.faceInfo, 300), point: vec(c?.point), normal: vec(c?.normal),
       text: s(c?.text, 4000), status: c?.status === 'done' ? ('done' as const) : ('open' as const), reply: c?.reply === undefined ? undefined : s(c.reply, 4000),
     })),
     assets: arr(j.assets, 100).map((name, i) => ({ name: s(name, 200, `file-${i}`), bytes: files[`assets/${i}`] ?? new Uint8Array() })),

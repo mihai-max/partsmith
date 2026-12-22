@@ -129,7 +129,8 @@ export function safeUnzip(bytes: Uint8Array, wanted: (name: string) => boolean, 
   return unzipSync(bytes, {
     filter: (f) => {
       if (!wanted(f.name)) return false;
-      total += f.originalSize;
+      // Stored entries are copied by their packed size, whatever size they declare, and entries may overlap.
+      total += f.compression === 0 ? Math.max(f.size, f.originalSize) : f.originalSize;
       if (++files > 5000 || total > maxBytes) throw new Error('This archive is too large when unpacked.');
       return true;
     },
@@ -199,9 +200,13 @@ export function read3mf(bytes: Uint8Array, name: string): NamedMesh[] {
     }
   }
   const out: NamedMesh[] = [];
+  // Components can refer to the same object again and again, so a tiny file can describe an endless model.
+  let placed = 0, visits = 0;
   const walk = (path: string, id: string, m: M34, label: string | undefined, depth: number) => {
     const o = objects.get(`${path}#${id}`);
     if (!o || depth > 16 || out.length >= LIMITS.parts) return;
+    if (++visits > 100_000) throw new Error('This 3MF file is nested too deeply.');
+    limitTriangles((placed += o.t.length / 3));
     const title = o.name || label;
     if (o.t.length) {
       const pos = new Float32Array(o.v.length);

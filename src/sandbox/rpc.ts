@@ -91,8 +91,9 @@ export function allocationGuard(limit: number): (on: boolean) => void {
       construct(target: any, args: any[], nt: any): any {
         if (on) {
           const a = args[0];
-          const n = typeof a === 'number' ? a * size : a && typeof a === 'object' && !(a instanceof ArrayBufferReal) ? (Number(a.length ?? a.byteLength) || 0) * size : 0;
-          if ((used += n) > limit) throw new RangeError('The model code uses too much memory.');
+          const n = a === null || typeof a !== 'object' ? (Number(a) || 0) * size : !(a instanceof ArrayBufferReal) ? (Number(a.length ?? a.byteLength) || 0) * size : 0;
+          // A negative length is legal, gives an empty array and must not lower the count.
+          if ((used += Math.max(0, n)) > limit) throw new RangeError('The model code uses too much memory.');
         }
         return Reflect.construct(target, args, nt === guarded ? target : nt);
       },

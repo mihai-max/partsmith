@@ -192,7 +192,32 @@
     "faceted": "Written as flat facets, because the part is a mesh: {parts}",
     "exportFailed": "The file could not be written. {reason}",
     "plate": "Turned and laid out for printing",
-    "plateHint": "Otherwise the parts stay in their assembled position."
+    "plateHint": "Otherwise the parts stay in their assembled position.",
+    "guide": {
+      "title": "Build guide",
+      "parts": "Parts list",
+      "steps": "Assembly",
+      "templates": "templates",
+      "paper": "Paper",
+      "savePdf": "Save guide as PDF",
+      "saveTemplates": "Save templates only",
+      "saveSvg": "Template as SVG",
+      "printHint": "Templates are full size. Print them at 100 %, without “fit to page”, and measure the 50 mm square.",
+      "start": "Show the {count} steps",
+      "back": "Back",
+      "next": "Next step",
+      "fit": "Put in place",
+      "finish": "Finish",
+      "add": "Add {part}",
+      "addTo": "Attach {part} to {parent}.",
+      "place": "Start with {part}",
+      "weight": "About {g} g with 20 % infill.",
+      "cut": "Cut from {material}. A full-size template is at the end of the guide.",
+      "buy": "Buy this or cut it to length.",
+      "scale": "This square must measure 50 mm",
+      "page": "Page",
+      "glue": "Overlap, glue here"
+    }
   },
   "check": {
     "title": "Print check",

@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { exportAndSave, type ExportFormat } from '../export';
 import { model, say } from '../store';
+import { GuideSection } from './GuideSection';
 import { Button, Choice, Section, Switch } from './bits';
 
 export function MakePanel() {
@@ -38,6 +39,7 @@ export function MakePanel() {
         {format !== 'step' && choice !== 'all' && <Switch label={t('make.plate')} hint={t('make.plateHint')} value={plate} onChange={(v) => setPlate(v)} />}
         <Button kind="main" disabled={working || !parts.length} onClick={save}>{working ? t('make.saving') : t('make.save', { format: format.toUpperCase() })}</Button>
       </Section>
+      <GuideSection />
     </div>
   );
 }

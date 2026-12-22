@@ -32,7 +32,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
  * must be on the list. Bare IP addresses cannot be rebound and are accepted.
  */
 export function hostAllowed(cfg: ServerConfig, header: string | undefined): boolean {
-  if (!header) return false;
+  // Only name[:port]. new URL() would also accept "evil@localhost" or "localhost/x", and this text ends up in our own URLs.
+  if (!header || !/^([a-z0-9._-]+|\[[0-9a-f:.]+\])(:\d{1,5})?$/i.test(header)) return false;
   let name: string;
   try {
     name = new URL(`http://${header}`).hostname;
