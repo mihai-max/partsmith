@@ -9,6 +9,7 @@ export function MakePanel() {
   const [format, setFormat] = useState<ExportFormat>('3mf');
   const [which, setWhich] = useState('print');
   const [separate, setSeparate] = useState(false);
+  const [plate, setPlate] = useState(true);
   const [working, setWorking] = useState(false);
   if (!m) return null;
   const printable = m.parts.map((p, i) => (p.process === 'print' ? i : -1)).filter((i) => i >= 0);
@@ -17,7 +18,7 @@ export function MakePanel() {
   const save = async () => {
     setWorking(true);
     try {
-      const faceted = await exportAndSave({ format, parts, separate: format !== 'step' && separate });
+      const faceted = await exportAndSave({ format, parts, separate: format !== 'step' && separate, plate: format !== 'step' && choice !== 'all' && plate });
       if (faceted.length) say(t('make.faceted', { parts: faceted.join(', ') }));
     } catch (e) {
       say(t('make.exportFailed', { reason: (e as Error).message }), true);
@@ -34,6 +35,7 @@ export function MakePanel() {
           ...(m.parts.length > 1 ? m.parts.map((p, i) => ({ value: String(i), label: p.name })) : []),
         ]} />
         {format !== 'step' && parts.length > 1 && <Switch label={t('make.separate')} value={separate} onChange={(v) => setSeparate(v)} />}
+        {format !== 'step' && choice !== 'all' && <Switch label={t('make.plate')} hint={t('make.plateHint')} value={plate} onChange={(v) => setPlate(v)} />}
         <Button kind="main" disabled={working || !parts.length} onClick={save}>{working ? t('make.saving') : t('make.save', { format: format.toUpperCase() })}</Button>
       </Section>
     </div>

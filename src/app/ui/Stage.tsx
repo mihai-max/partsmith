@@ -44,6 +44,13 @@ function drawDimensions(svg: SVGSVGElement, v: Viewer): void {
   svg.replaceChildren(...out);
 }
 
+const focusOnce = (el: HTMLElement | null) => {
+  if (el && !el.dataset.seen) {
+    el.dataset.seen = '1';
+    el.focus();
+  }
+};
+
 export function Stage() {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -120,7 +127,7 @@ export function Stage() {
           }}>
             <label>
               <span>{t('stage.commentHere', { part: m.parts[sel.part].name })}</span>
-              <textarea rows={3} value={draft} placeholder={t('stage.commentText')} autoFocus onInput={(e) => setDraft(e.currentTarget.value)}
+              <textarea rows={3} value={draft} placeholder={t('stage.commentText')} ref={focusOnce} onInput={(e) => setDraft(e.currentTarget.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') stop(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form!.requestSubmit(); }} />
             </label>
             <div class="row"><button type="submit" class="btn main" disabled={!draft.trim()}>{t('stage.pin')}</button><Button onClick={stop}>{t('stage.cancel')}</Button></div>

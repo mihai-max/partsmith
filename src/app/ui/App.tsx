@@ -5,6 +5,7 @@ import { bridge } from '../bridge';
 import { lang, LANGUAGES, setLang, t, type Lang } from '../i18n';
 import { dialog, model, pickMode, project, selection, stage, tab, toast, update, type Tab } from '../store';
 import { Button } from './bits';
+import { CheckPanel } from './CheckPanel';
 import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
 import { connectionText, LogPanel } from './LogPanel';
 import { MakePanel } from './MakePanel';
@@ -13,6 +14,7 @@ import { applyViewerColors, Stage } from './Stage';
 
 const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [
   { id: 'shape', panel: ShapePanel },
+  { id: 'check', panel: CheckPanel },
   { id: 'make', panel: MakePanel },
 ];
 

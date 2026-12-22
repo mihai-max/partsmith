@@ -54,7 +54,7 @@ export default function build(p, k) {
 
   // The pair is laid out from the rear axle to the shell centre, so the teeth mesh.
   const direction = (Math.atan2(-(centre[2] - rear[2]), centre[0] - rear[0]) * 180) / Math.PI;
-  const pair = k.gearPair({ teeth: [p.pinion, p.shell], module: m, width: gearW, bore: [2 * rod + 0.2, 0], axis: 'Y', at: [rear[0], gearY, rear[2]], direction, backlash: 0.25 });
+  const pair = k.gearPair({ teeth: [p.pinion, p.shell], module: m, width: gearW, bore: [2 * rod + 0.2, 0], axis: 'Y', at: [rear[0], gearY, rear[2]], direction, backlash: 0.45 });
 
   // A spiral of growing holes makes the snail pattern.
   const spiral = (s) => {

@@ -190,6 +190,52 @@
       "step": "For CAD programs. Exact surfaces that can be edited."
     },
     "faceted": "Written as flat facets, because the part is a mesh: {parts}",
-    "exportFailed": "The file could not be written. {reason}"
+    "exportFailed": "The file could not be written. {reason}",
+    "plate": "Turned and laid out for printing",
+    "plateHint": "Otherwise the parts stay in their assembled position."
+  },
+  "check": {
+    "title": "Print check",
+    "printer": "Printer",
+    "custom": "Other size",
+    "minWall": "Thinnest wall allowed",
+    "minGap": "Play between moving parts",
+    "overhang": "Overhang without support",
+    "running": "Checking…",
+    "again": "Try again",
+    "show": "Show",
+    "level": {
+      "ok": "Fine",
+      "warn": "Look at this",
+      "bad": "Problem"
+    },
+    "together": "How the parts fit",
+    "parts": "Printed parts",
+    "closed": "Closed solid",
+    "open": "Not a closed solid, {count} open edges. Slicers may fail or fill it wrongly.",
+    "wall": "Thinnest wall {min} mm",
+    "thin": "Walls down to {min} mm, below your limit of {limit} mm",
+    "fits": "Fits the printer: {size} mm",
+    "tooBig": "Too large for this printer in every orientation: {size} mm",
+    "orientation": "Print it: {how}",
+    "noSupport": "No support needed that way",
+    "support": "{area} cm² hang over that way and need support",
+    "dir": {
+      "keep": "as shown",
+      "flip": "upside down",
+      "left": "on its left side",
+      "right": "on its right side",
+      "front": "on its front",
+      "back": "on its back",
+      "slanted": "turned onto a slanted face"
+    },
+    "noOverlap": "No parts overlap",
+    "overlap": "{a} and {b} overlap by {v} mm³",
+    "tight": "{a} and {b}: only {gap} mm play, below your {limit} mm",
+    "touch": "{a} and {b} touch. Fine if they rest on each other, but they would fuse if printed together.",
+    "play": "Moving parts have at least {gap} mm play",
+    "hits": "“{joint}”: {a} hits {b} at {at}",
+    "sweepOk": "Nothing collides over the full range of the joints",
+    "nothingPrinted": "This model has no printed parts."
   }
 }

@@ -25,7 +25,7 @@ export default function build(p, k) {
     }
 
   return {
-    parts: [{ name: 'Bracket', shape: body, color: '#8A5A9E', material: 'PETG', note: 'Print lying on one side, so that the layers run along the arm. Standing upright, the arm would break between layers.' }],
+    parts: [{ name: 'Bracket', shape: body, color: '#8A5A9E', material: 'PETG', note: 'Strongest when printed on its side, with support below the rib. Upside down it needs no support, but the layers of the plate are then pulled apart by the load.' }],
     buy: [
       { name: `Countersunk screw ${p.screw} x 40`, qty: 4, note: 'Match the length to your wall.' },
       { name: 'Wall plug', qty: 4, note: 'To suit the screw and the wall.' },

@@ -40,6 +40,10 @@ export const TOOLS: ToolSpec[] = [
     explode: z.number().min(0).max(1.5).default(0).describe('0 is assembled, 1 is an exploded view.'),
     hide: z.array(z.string()).default([]).describe('Part names to leave out.'),
   }, true),
+  tool('check_printability', 'Check printability', 'Checks every printed part (closed solid, thinnest wall, overhangs, size, best orientation) and how the parts fit: overlaps, play between moving parts, and collisions while joints move.', {
+    min_wall: z.number().min(0.2).max(10).default(1.2).describe('mm'), min_gap: z.number().min(0).max(5).default(0.2).describe('Play between moving parts in mm.'),
+    overhang_degrees: z.number().min(20).max(80).default(45),
+  }, true, 120),
   tool('get_comments', 'Read pinned comments', 'Comments the user pinned to places on the model, with part, face, position and text.', {
     wait_seconds: z.number().int().min(0).max(45).default(0).describe('Wait this long for a new comment if none is open.'),
     include_done: z.boolean().default(false),

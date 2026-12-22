@@ -7,6 +7,7 @@ import { APP_NAME } from '../config';
 import { connect } from './bridge';
 import { lang } from './i18n';
 import { flush, model, project, start } from './store';
+import './analysis-tools';
 import './styles.css';
 import { App } from './ui/App';
 import { Consent } from './ui/Dialogs';
