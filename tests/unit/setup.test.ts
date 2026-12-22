@@ -3,17 +3,20 @@ import { createServer, request, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readChatConfig } from '../../server/chat/index.ts';
 import { findProgram, managedProgram, platform, VENDORS, which, type LocalId } from '../../server/chat/programs.ts';
 import { unpack, type Found } from '../../server/chat/registry.ts';
 import { pageIn, Setup, type Job, type SetupConfig } from '../../server/chat/setup.ts';
-import { commandText, script, windowsStart } from '../../server/chat/terminal.ts';
+import { commandText, openText, script, windowsStart } from '../../server/chat/terminal.ts';
 import { cleanOutput, type LocalEngine } from '../../server/chat/types.ts';
 import { safePath, untar } from '../../server/chat/untar.ts';
 import { readConfig } from '../../server/env.ts';
 import { createApp } from '../../server/index.ts';
 import { header, mockRegistry, tar, type Entry, type Shape } from '../mocks/registry.ts';
+
+// On Windows and macOS this would open a real editor on the computer that runs the tests.
+vi.mock('../../server/chat/terminal.ts', async (original) => ({ ...(await original<object>()), openText: vi.fn(async () => false) }));
 
 const SECRET = `pst_${'s'.repeat(43)}`, OTHER = `pst_${'o'.repeat(43)}`;
 const posix = process.platform !== 'win32';
@@ -561,6 +564,9 @@ describe('the file for keys', () => {
     const env = { CHAT_ENGINES: 'anthropic,openai', OPENAI_MODELS: 'from-env' }, s = await start({}, env), list = async (fresh: boolean) => (await s.post('engines', { fresh })).body.engines;
     const { path, opened } = (await s.post('setup/keys')).body;
     expect([path, opened]).toEqual([join(realpathSync(home), 'keys.env'), false]);
+    expect(openText).toHaveBeenLastCalledWith(path);
+    vi.mocked(openText).mockResolvedValueOnce(true);
+    expect((await s.post('setup/keys')).body).toEqual({ path, opened: true });
     if (posix) expect(lstatSync(path).mode & 0o777).toBe(0o600);
     expect((await list(true)).map((e: any) => e.ready)).toEqual([false, false]);
     writeFileSync(path, '# mine\nANTHROPIC_API_KEY="sk-from-file-123456"\nOPENAI_API_KEY=sk-other-123456\nOPENAI_MODELS=from-file\nCLAUDE_BIN=/bin/sh\nPROGRAM_REGISTRY=https://evil.example\n');
