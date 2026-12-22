@@ -1,5 +1,8 @@
 import { bedOf } from '../core/printers';
 import { checkSettings, runCheck } from './analysis';
+import { faceNear } from '../core/pick';
+import type { Vec3 } from '../shared/types';
+import { goodFactor, load, paint, runLoad, startSettings } from './load';
 import { defaults, rest, settings, showFrame, simulate } from './motion';
 import { model, project, stage, tab } from './store';
 import { image, registerTools, text, type ToolAnswer } from './tools';
@@ -46,5 +49,37 @@ registerTools({
       `Total mass ${r(res.masses.reduce((a, b) => a + b, 0), 0)} g. Pictures: start, middle, end. Rigid bodies and simplified contact shapes, so treat it as an estimate.`,
     ];
     return { content: [...shots, { type: 'text', text: lines.filter(Boolean).join('\n') }] };
+  },
+  async stress_test({ held_near, loaded_near, force, material, infill_percent, skin_mm, layers, whole_assembly = false, detail = 'normal' }): Promise<ToolAnswer> {
+    const m = model.value;
+    if (!m) return text('No model is open yet.', true);
+    tab.value = 'load';
+    await new Promise((ok) => setTimeout(ok, 50));
+    const d = startSettings(m);
+    const s = {
+      ...d, held: held_near ? held_near.map((p: Vec3) => faceNear(m, p)) : d.held, loaded: loaded_near ? loaded_near.map((p: Vec3) => faceNear(m, p)) : d.loaded,
+      ...(force ? { newton: Math.hypot(...(force as Vec3)), direction: 'free' as const, vector: force as Vec3 } : {}),
+      material: material ?? d.material, infill: infill_percent ?? d.infill, skin: skin_mm ?? d.skin, layers: layers ?? d.layers, whole: whole_assembly, detail,
+    };
+    if (!s.held.length || !s.loaded.length) return text('The model has no loadCase. Give held_near, loaded_near and force.', true);
+    load.value = s;
+    const names = (f: { part: number; face: number }[]) => f.map((x) => `face ${x.face} of "${m.parts[x.part].name}"`).join(', ');
+    let run;
+    try {
+      run = await runLoad(s);
+    } catch (e) {
+      const why: Record<string, string> = { 'no-support': 'the held faces do not touch the part', 'no-load': 'the loaded face is not connected to the held face, or the force is zero. Parts with play between them pass on no load', 'load-on-support': 'the force acts only on the held face', 'no-solution': 'the calculation found no stable result' };
+      return text(`The stress test failed: ${why[(e as Error).message] ?? (e as Error).message}. Held: ${names(s.held)}. Loaded: ${names(s.loaded)}.`, true);
+    }
+    const q = run.result, sf = 1 / Math.max(1e-6, q.worst.use);
+    paint('use', goodFactor(q));
+    const shot = image(stage.viewer!.snapshot('iso', 800, 600));
+    return { content: [shot, { type: 'text', text: [
+      `Estimate for ${r(s.newton, 1)} N. Held: ${names(s.held)}. Loaded: ${names(s.loaded)}.`,
+      `Safety factor ${r(sf, 1)} (${sf >= 3 ? 'holds with a good reserve' : sf >= 1.5 ? 'holds, with little reserve' : sf >= 1 ? 'close to the limit' : 'LIKELY TO BREAK or stay bent'}), so it carries about ${r(sf * s.newton, 0)} N.`,
+      `Weakest spot: "${m.parts[run.parts[q.worst.body]].name}" at (${q.worst.at.map((v) => r(v, 1)).join(', ')})${q.worst.layer ? ', limited by the bond between printed layers' : ''}. Highest stress ${r(q.peak.stress, 1)} MPa at (${q.peak.at.map((v) => r(v, 1)).join(', ')}). Largest movement ${r(q.maxShift, 3)} mm.`,
+      `Material ${s.material}, infill ${s.infill} %, skin ${s.skin} mm, layers ${s.layers}. ${q.cellCount} cells, about ${r(q.across, 1)} across the walls${q.across < 2.5 ? ' (coarse: use detail "fine")' : ''}. A coarser grid differs by ${r(run.agree, 0)} %.`,
+      `Picture: colour shows the share of what the material holds, red is overloaded, movement exaggerated ${goodFactor(q)} times. Ignored: impacts, fatigue, heat, creep, loose joints, screw threads. Tell the user that this is an estimate.`,
+    ].join('\n') }] };
   },
 });

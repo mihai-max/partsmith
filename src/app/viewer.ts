@@ -256,25 +256,65 @@ export class Viewer {
     this.invalidate();
   }
 
-  /** Colours per vertex (0..1 rgb) and an optional displacement per vertex in mm. */
-  setField(fields: ({ colors: Float32Array; shift?: Float32Array } | null)[] | null, exaggerate = 0): void {
+  private fields = new THREE.Group();
+  private fieldParts: { base: Float32Array; shift: Float32Array; mesh: THREE.Mesh }[] = [];
+
+  /** Shows results on their own finer surfaces. Parts without results become see-through. */
+  showFields(list: { part: number; positions: Float32Array; normals: Float32Array; indices: Uint32Array; shift: Float32Array; colors: Float32Array }[] | null): void {
+    for (const f of this.fieldParts) f.mesh.geometry.dispose();
+    this.fields.clear();
+    this.fieldParts = [];
+    const shown = new Set(list?.map((f) => f.part));
     this.parts.forEach((p, i) => {
-      const f = fields?.[i];
-      const pos = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = pos.array as Float32Array;
-      if (f?.shift && exaggerate) for (let k = 0; k < arr.length; k++) arr[k] = p.base[k] + f.shift[k] * exaggerate;
-      else arr.set(p.base);
-      pos.needsUpdate = true;
-      if (f) p.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(f.colors, 3));
-      else p.mesh.geometry.deleteAttribute('color');
-      const mat = p.mesh.material;
-      mat.vertexColors = !!f;
-      mat.color.set(f ? '#ffffff' : (this.partColors[i] ?? '#888888'));
-      mat.opacity = fields && !f ? 0.25 : 1;
-      mat.transparent = !!fields && !f;
-      mat.needsUpdate = true;
-      p.lines.visible = !(f?.shift && exaggerate);
+      p.group.visible = !shown.has(i);
+      p.mesh.material.transparent = !!list;
+      p.mesh.material.opacity = list ? 0.18 : 1;
+      p.mesh.material.depthWrite = !list;
+      p.mesh.castShadow = !list;
+      p.mesh.material.needsUpdate = true;
     });
+    for (const f of list ?? []) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(f.positions.slice(), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(f.normals, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(f.colors, 3));
+      g.setIndex(new THREE.BufferAttribute(f.indices, 1));
+      // Unlit, so that a colour on the model is exactly the colour in the legend.
+      const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      mesh.castShadow = true;
+      mesh.name = String(f.part);
+      this.fields.add(mesh);
+      this.fieldParts.push({ base: f.positions, shift: f.shift, mesh });
+      const edges = this.parts[f.part]?.lines;
+      if (edges) this.fields.add(new THREE.LineSegments(edges.geometry, edges.material));
+    }
+    if (!this.fields.parent) this.scene.add(this.fields);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+  setExaggeration(k: number): void {
+    for (const f of this.fieldParts) {
+      const pos = f.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, a = pos.array as Float32Array;
+      for (let i = 0; i < a.length; i++) a[i] = f.base[i] + f.shift[i] * k;
+      pos.needsUpdate = true;
+      f.mesh.geometry.computeBoundingSphere();
+    }
+    this.fields.children.forEach((c) => c instanceof THREE.LineSegments && (c.visible = k === 0));
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+  /** Zooms out if parts leave the picture, for example an opened lid. */
+  include(min: Vec3, max: Vec3): void {
+    if (this.box.isEmpty()) return;
+    const all = this.box.clone().union(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)));
+    const c = all.getCenter(new THREE.Vector3()), r = Math.min(all.getSize(new THREE.Vector3()).length() / 2, this.box.getSize(new THREE.Vector3()).length() * 2);
+    const fov = (this.camera.fov * Math.PI) / 180;
+    const need = (r * 1.05) / Math.sin(Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * this.camera.aspect)) / 2);
+    const d = this.camera.position.clone().sub(this.controls.target);
+    if (d.length() >= need) return;
+    this.controls.target.copy(c);
+    this.camera.position.copy(c).addScaledVector(d.normalize(), need);
+    this.controls.update();
     this.invalidate();
   }
   partColors: string[] = [];

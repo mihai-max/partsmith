@@ -50,6 +50,14 @@ export const TOOLS: ToolSpec[] = [
     push: z.object({ direction: z.enum(['-x', '+x', '-y', '+y']), speed_mm_s: z.number().min(1).max(3000) }).optional(),
     drop_mm: z.number().min(0).max(2000).default(0), seconds: z.number().min(0.5).max(10).default(3),
   }, true, 180),
+  tool('stress_test', 'Stress test', 'Estimates with linear finite elements where a part bends or breaks. Uses the loadCase of the model unless you give other faces or forces. Reports safety factor, movement and the weakest spot, with a picture.', {
+    held_near: z.array(vec).max(20).optional().describe('Points on the faces that are held still, in model coordinates.'), loaded_near: z.array(vec).max(20).optional().describe('Points on the faces the force acts on.'),
+    force: vec.optional().describe('Total force in newtons, for example [0, 0, -50] for about 5 kg hanging down.'),
+    material: z.enum(['PLA', 'PETG', 'ABS', 'ASA', 'PA12', 'TPU', 'Plywood', 'MDF', 'Beech', 'Acrylic', 'Cardboard', 'Aluminium', 'Steel']).optional().describe('Default: the material of the part.'),
+    infill_percent: z.number().min(5).max(100).optional(), skin_mm: z.number().min(0.4).max(10).optional().describe('Thickness of the solid outer walls of a print.'),
+    layers: z.enum(['z', 'best', 'x', 'y', 'none']).optional().describe('Direction in which printed layers are stacked. "best" is what check_printability suggests.'),
+    whole_assembly: z.boolean().default(false).describe('Test all parts as if joined where they touch.'), detail: z.enum(['quick', 'normal', 'fine']).default('normal'),
+  }, true, 280),
   tool('get_comments', 'Read pinned comments', 'Comments the user pinned to places on the model, with part, face, position and text.', {
     wait_seconds: z.number().int().min(0).max(45).default(0).describe('Wait this long for a new comment if none is open.'),
     include_done: z.boolean().default(false),

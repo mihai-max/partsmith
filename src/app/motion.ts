@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { LIMITS } from '../config';
-import { isMove, makeTree, poses, withGears } from '../core/kinematics';
+import { isMove, makeTree, poses, qRot, withGears } from '../core/kinematics';
 import { fillFactor, guessMaterial } from '../core/materials';
 import type { MotionInput, MotionResult } from '../core/motion';
 import type { ModelData, Vec3 } from '../shared/types';
@@ -48,6 +48,7 @@ export async function simulate(s: MotionSettings, extra: Partial<MotionInput> = 
     const result = await sandbox.call<MotionResult>('simulate', input, LIMITS.analysisMs);
     if (key !== motionKey()) throw new Error('The model changed during the simulation.');
     run.value = { key, result };
+    stage.viewer?.include(...sweptBounds(m, result));
     return result;
   } catch (e) {
     runError.value = (e as Error).message;
@@ -55,6 +56,20 @@ export async function simulate(s: MotionSettings, extra: Partial<MotionInput> = 
   } finally {
     running.value = false;
   }
+}
+
+/** The space the corners of all parts pass through during the simulation. */
+function sweptBounds(m: ModelData, r: MotionResult): [Vec3, Vec3] {
+  const min: Vec3 = [Infinity, Infinity, Infinity], max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < r.frames; k += 6)
+    m.parts.forEach((p, i) => {
+      const o = (k * m.parts.length + i) * 7, q = [r.poses[o + 3], r.poses[o + 4], r.poses[o + 5], r.poses[o + 6]] as [number, number, number, number];
+      for (let c = 0; c < 8; c++) {
+        const v = qRot(q, [c & 1 ? p.max[0] : p.min[0], c & 2 ? p.max[1] : p.min[1], c & 4 ? p.max[2] : p.min[2]]);
+        for (let a = 0; a < 3; a++) (min[a] = Math.min(min[a], v[a] + r.poses[o + a])), (max[a] = Math.max(max[a], v[a] + r.poses[o + a]));
+      }
+    });
+  return [min, max];
 }
 
 export function showFrame(k: number): void {

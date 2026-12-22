@@ -7,6 +7,7 @@ import { dialog, model, pickMode, project, selection, stage, tab, toast, update,
 import { Button } from './bits';
 import { CheckPanel } from './CheckPanel';
 import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
+import { LoadPanel } from './LoadPanel';
 import { connectionText, LogPanel } from './LogPanel';
 import { MakePanel } from './MakePanel';
 import { MovePanel } from './MovePanel';
@@ -17,6 +18,7 @@ const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [
   { id: 'shape', panel: ShapePanel },
   { id: 'check', panel: CheckPanel },
   { id: 'move', panel: MovePanel },
+  { id: 'load', panel: LoadPanel },
   { id: 'make', panel: MakePanel },
 ];
 

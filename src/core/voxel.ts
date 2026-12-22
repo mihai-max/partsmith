@@ -56,9 +56,16 @@ export function voxelise(m: TriMesh, g: Grid, sub = 4): Float32Array {
   return part;
 }
 
-/** A grid that fits the bounds exactly, with nearly cubic cells of about `size`. */
-export function gridFor(min: ArrayLike<number>, max: ArrayLike<number>, size: number): Grid {
-  const n = [0, 1, 2].map((a) => Math.max(1, Math.round((max[a] - min[a]) / size))) as Grid['n'];
+/**
+ * A grid that fits the bounds exactly, with nearly cubic cells of about `size`.
+ * `even` rounds the counts to multiples of 4 or 8, so that coarser grids for multigrid line up with the bounds too.
+ */
+export function gridFor(min: ArrayLike<number>, max: ArrayLike<number>, size: number, even = false): Grid {
+  const n = [0, 1, 2].map((a) => {
+    const c = Math.max(1, Math.round((max[a] - min[a]) / size));
+    const m = !even || c < 3 ? 1 : c < 24 ? 4 : 8;
+    return Math.max(m, Math.round(c / m) * m);
+  }) as Grid['n'];
   return { origin: [min[0], min[1], min[2]], n, h: [0, 1, 2].map((a) => (max[a] - min[a]) / n[a]) as Grid['h'] };
 }
 
