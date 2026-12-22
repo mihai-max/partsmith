@@ -2,26 +2,38 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APP_SLUG } from '../../src/config.ts';
-import { capture, childEnv, findProgram, jsonLines, type Finished, type Program } from './cli.ts';
+import { capture, childEnv, jsonLines, versionOf, type Finished } from './cli.ts';
+import { findProgram, type Program } from './programs.ts';
 import { retell, SHORT_PROMPT } from './prompt.ts';
-import { clean, type ChatEvent, type Context, type Engine, type EngineInfo, type Memory, type ProblemCode, type Request } from './types.ts';
+import { clean, type ChatEvent, type Context, type EngineInfo, type LocalEngine, type Memory, type ProblemCode, type Request } from './types.ts';
 
 /** Codex features that reach beyond this chat. All are switched off if the installed version has them. */
 const OFF = ['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'remote_plugin', 'browser_use', 'browser_use_external', 'computer_use', 'in_app_browser', 'image_generation', 'multi_agent', 'goals', 'hooks', 'tool_suggest', 'memories', 'skill_mcp_dependency_install'];
 
 /** The user's own Codex, started with `codex exec` on this computer. Same idea as with Claude Code. */
-export class Codex implements Engine {
+export class Codex implements LocalEngine {
   readonly id = 'codex' as const;
   private features?: { of: string; off: string[] };
-  constructor(private readonly o: { bin?: string; models: string[]; env?: Record<string, string>; args?: string[] }) {}
+  readonly signOut = ['logout'];
+  constructor(private readonly o: { bin?: string; models: string[]; env?: Record<string, string>; args?: string[]; home?: string }) {}
 
-  private program() { return findProgram('codex', '@openai/codex', this.o.bin); }
+  program() { return findProgram(this.id, this.o); }
+  get fixed() { return !!this.o.bin; }
+  env(_: Program, extra: Record<string, string> = {}) { return childEnv({ ...extra, ...this.o.env }); }
+  signIn() { return ['login']; }
+
+  async account(p: Program, signal?: AbortSignal): Promise<{ signedIn?: boolean; account?: string }> {
+    const { out } = await capture(p, ['login', 'status'], this.env(p), undefined, signal);
+    if (/not logged in/i.test(out)) return { signedIn: false };
+    const by = /logged in using (chatgpt|an api key|access token)/i.exec(out)?.[1].toLowerCase();
+    return by ? { signedIn: true, account: by === 'chatgpt' ? by : by === 'an api key' ? 'api-key' : 'token' } : {};
+  }
 
   /** Codex refuses unknown feature names, so ask it which ones it knows, and ask again after an update. */
   private async switches(p: Program, again = false): Promise<string[]> {
     const of = [p.file, ...p.prefix].join(' ');
     if (again || this.features?.of !== of) {
-      const { out } = await capture(p, ['features', 'list'], childEnv(this.o.env ?? {}));
+      const { out } = await capture(p, ['features', 'list'], this.env(p));
       const known = new Set(out.split('\n').filter((l) => !/\bremoved\b/.test(l)).map((l) => l.trim().split(/\s+/)[0]));
       this.features = { of, off: OFF.filter((f) => known.has(f)) };
     }
@@ -32,9 +44,11 @@ export class Codex implements Engine {
     const base = { id: this.id, models: this.o.models };
     const p = this.program();
     if (!p) return { ...base, ready: false, problem: 'not-installed' };
-    if (!(await this.switches(p, true)).includes('shell_tool')) return { ...base, ready: false, problem: 'unsafe', detail: 'shell_tool' };
-    const { out } = await capture(p, ['login', 'status'], childEnv(this.o.env ?? {}));
-    return /not logged in/i.test(out) && !this.o.args ? { ...base, ready: false, problem: 'signin' } : { ...base, ready: true };
+    const off = await this.switches(p, true);
+    const [version, { signedIn, account }] = await Promise.all([versionOf(p, this.env(p)), this.account(p)]);
+    const more = { ...(version ? { version } : {}), ...(p.managed ? { managed: true } : {}), ...(account ? { account } : {}) };
+    if (!off.includes('shell_tool')) return { ...base, ...more, ready: false, problem: 'unsafe', detail: 'shell_tool' };
+    return signedIn === false && !this.o.args ? { ...base, ...more, ready: false, problem: 'signin' } : { ...base, ...more, ready: true };
   }
 
   async *run(r: Request, memory: Memory, c: Context): AsyncGenerator<ChatEvent> {
@@ -59,7 +73,7 @@ export class Codex implements Engine {
         ...set(`mcp_servers.${APP_SLUG}`, new Raw(`{url=${toml(c.mcp.url)},bearer_token_env_var="WORKSHOP_KEY",tool_timeout_sec=300,required=true,default_tools_approval_mode="approve"}`)),
         ...(r.model && r.model !== 'default' ? ['-m', r.model] : []), ...pictures.flatMap((f) => ['-i', f]), ...(this.o.args ?? []),
       ];
-      const env = childEnv({ WORKSHOP_KEY: c.mcp.key, ...this.o.env });
+      const env = this.env(p, { WORKSHOP_KEY: c.mcp.key });
       const known = memory.data as string | undefined;
       const result = known ? yield* this.turn(p, ['exec', 'resume', ...args, '--', known, '-'], r.text, env, memory, c) : 'lost';
       if (result === 'lost') {

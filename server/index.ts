@@ -1,7 +1,8 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_NAME } from '../src/config.ts';
+import { APP_NAME, APP_VERSION } from '../src/config.ts';
 import { Chat, readChatConfig, type ChatConfig } from './chat/index.ts';
 import { BODY, hostAllowed, originAllowed, readConfig, type ServerConfig } from './env.ts';
 import { mcpHandler } from './mcp.ts';
@@ -58,13 +59,23 @@ class RateLimit {
   }
 }
 
-export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig = readChatConfig({ CHAT_ENGINES: 'none' }, cfg)): { server: Server; workspaces: Workspaces; chat: Chat } {
+/** Hashing first makes both sides equally long, and the comparison takes the same time for every wrong key. */
+const digest = (s: string) => createHash('sha256').update(s).digest();
+const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+const PLATFORM: Partial<Record<NodeJS.Platform, string>> = { darwin: 'mac', win32: 'windows', linux: 'linux' };
+
+/**
+ * With `windowKey` the server belongs to the window of the desktop app: only /mcp and /healthz answer to others. No other
+ * program, account or website on this computer reaches the page, the chat or the bridge, or learns that they exist.
+ */
+export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig = readChatConfig({ CHAT_ENGINES: 'none' }, cfg), { windowKey }: { windowKey?: string } = {}): { server: Server; workspaces: Workspaces; chat: Chat } {
+  if (windowKey !== undefined && windowKey.length < 32) throw new Error('The window key is too short.');
   const files = new StaticFiles(dir);
   const workspaces = new Workspaces(cfg.maxTabs);
   const mcp = mcpHandler(workspaces);
   const chat = new Chat(chatConfig, workspaces);
   const codes = new Codes();
-  const perToken = new RateLimit(240), oauthLimit = new RateLimit(60), chatLimit = new RateLimit(30);
+  const perToken = new RateLimit(240), oauthLimit = new RateLimit(60), chatLimit = new RateLimit(30), setupLimit = new RateLimit(20);
   const reply = (res: ServerResponse, status: number, value: object, extra: Record<string, string> = {}) =>
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }).end(JSON.stringify(value));
 
@@ -87,11 +98,17 @@ export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig
     if (!URL.canParse(req.url ?? '/', 'http://x')) throw new HttpError(400, 'Invalid address.');
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const base = cfg.publicUrl?.origin ?? `http://${hostHeader}`;
+    if (windowKey && path !== '/mcp' && path !== '/healthz' && (!same(String(req.headers['x-partsmith-window'] ?? ''), windowKey) || /^\/(oauth|\.well-known)(\/|$)/.test(path))) throw new HttpError(404, 'Not found.');
     const dynamic = path === '/mcp' || path.startsWith('/bridge/') || path.startsWith('/chat/') || path.startsWith('/oauth/');
     if (dynamic && path !== '/oauth/authorize' && !originAllowed(cfg, req.headers.origin, hostHeader)) throw new HttpError(403, 'This origin is not allowed.');
 
     if (path === '/mcp') return serveMcp(req, res, base);
     if (path === '/healthz') return void reply(res, 200, { ok: true });
+    if (path === '/app.json' && req.method === 'GET') {
+      const a = server.address();
+      const mcp = windowKey && a && typeof a === 'object' ? `http://127.0.0.1:${a.port}/mcp` : `${base}/mcp`;
+      return void reply(res, 200, { version: APP_VERSION, desktop: !!windowKey, platform: PLATFORM[process.platform] ?? 'other', mcp });
+    }
 
     if (path === '/bridge/open' || path === '/bridge/result') {
       if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
@@ -119,6 +136,17 @@ export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig
       const a = server.address();
       const port = a && typeof a === 'object' ? a.port : cfg.port;
       return chat.send(req, res, secret, m, `http://${cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host === '0.0.0.0' ? '127.0.0.1' : cfg.host}:${port}/mcp`);
+    }
+
+    if (path.startsWith('/chat/setup/')) {
+      if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+      const secret = bearer(req);
+      if (!isSecret(secret)) throw new HttpError(401, 'Unknown workspace.');
+      const what = path.slice('/chat/setup/'.length), m = await json(req, BODY.small);
+      // The page asks for the state all the time, and stopping must always work. The rest starts something.
+      if (!['state', 'cancel'].includes(what) && !setupLimit.ok(req.socket.remoteAddress ?? '')) throw new HttpError(429, 'Too many requests. Wait a minute.');
+      const r = await chat.setup(req, what, secret, m);
+      return void reply(res, r.status, r.body);
     }
 
     if (path.startsWith('/.well-known/oauth-protected-resource')) return void reply(res, 200, metadata.resource(base));
@@ -158,7 +186,7 @@ export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig
     const token = bearer(req);
     if (!isToken(token)) {
       req.resume();
-      return void reply(res, 401, { error: 'invalid_token' }, { 'WWW-Authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
+      return void reply(res, 401, { error: 'invalid_token' }, { 'WWW-Authenticate': windowKey ? 'Bearer' : `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
     }
     if (!perToken.ok(hashToken(token))) throw new HttpError(429, 'Too many requests.');
     const abort = new AbortController();

@@ -1,10 +1,28 @@
 #!/usr/bin/env node
-// Behaves like `claude -p` with stream-json as far as Partsmith uses it, including a real MCP call. FAKE_* files next to it steer it.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// Behaves like `claude -p` with stream-json as far as Partsmith uses it, including a real MCP call. Files next to it steer it:
+// SIGNED_OUT (no login; "auth login" removes it, "auth logout" creates it), LOGIN (wait = never ends, slow = after FINISH exists,
+// code = keeps running after the login, fail), LOGIN_URL (another address), VERSION, and those that flag() asks for below.
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 const args = process.argv.slice(2), here = dirname(process.argv[1]);
 const flag = (n) => (existsSync(join(here, n)) ? readFileSync(join(here, n), 'utf8').trim() || 'yes' : '');
-if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: !flag('SIGNED_OUT') })); process.exit(0); }
+if (args[0] === '--version') { console.log(`${flag('VERSION') || '2.1.355'} (Claude Code)`); process.exit(0); }
+if (args[1] === 'status') { const loggedIn = !flag('SIGNED_OUT'); console.log(JSON.stringify(loggedIn ? { loggedIn, authMethod: 'claude.ai', email: 'someone@example.org', subscriptionType: flag('PLAN') || 'max' } : { loggedIn, authMethod: 'none' })); process.exit(loggedIn ? 0 : 1); }
+if (args[1] === 'logout') { writeFileSync(join(here, 'SIGNED_OUT'), ''); console.log('Successfully logged out from your Anthropic account.'); process.exit(0); }
+if (args[1] === 'login') {
+  const how = flag('LOGIN'), pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  writeFileSync(join(here, 'login.json'), JSON.stringify({ args, env: Object.keys(process.env), pid: process.pid }));
+  // Like the real one, this names the address whose page shows a code. The one it opens in the browser is another.
+  console.log(`Opening browser to sign in…\nIf the browser didn't open, visit: ${flag('LOGIN_URL') || 'https://claude.com/cai/oauth/authorize?code=true&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&state=fake-state-0123456789'}\n\nPaste code here if prompted > `);
+  if (how === 'wait') { setInterval(() => {}, 1000); await new Promise(() => {}); }
+  if (how === 'fail') { console.error('Login failed: Request failed with status code 400 for someone@example.org code=Zx81-abcdef0123456789abcdef'); process.exit(1); }
+  if (how === 'slow') while (!existsSync(join(here, 'FINISH'))) await pause(50);
+  else await pause(1500);
+  rmSync(join(here, 'SIGNED_OUT'), { force: true });
+  if (how === 'code') await pause(600_000);
+  console.log('Login successful.');
+  process.exit(0);
+}
 const opt = (n) => args[args.indexOf(n) + 1];
 const out = (v) => console.log(JSON.stringify(v));
 let input = '';

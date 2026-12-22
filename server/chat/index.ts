@@ -1,13 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import * as z from 'zod';
+import { APP_SLUG } from '../../src/config.ts';
 import { TOOLS } from '../tools.ts';
-import { deriveToken, type Workspaces } from '../workspaces.ts';
+import { deriveToken, hashToken, type Workspaces } from '../workspaces.ts';
 import { Anthropic } from './anthropic.ts';
 import { ClaudeCode } from './claude-code.ts';
 import { stopAllPrograms } from './cli.ts';
 import { Codex } from './codex.ts';
+import { readKeys } from './keys.ts';
 import { OpenAiCompatible } from './openai.ts';
-import { ChatProblem, clean, type ChatEvent, type Engine, type EngineId, type EngineInfo, type Memory } from './types.ts';
+import { homeFolder } from './programs.ts';
+import { Setup, type Answer, type SetupConfig } from './setup.ts';
+import { ChatProblem, clean, type ChatEvent, type Engine, type EngineId, type EngineInfo, type LocalEngine, type Memory } from './types.ts';
 
 export interface ChatConfig {
   /** True only when the server listens on this computer alone and has no public address. */
@@ -17,6 +22,9 @@ export interface ChatConfig {
   codex: { bin?: string; models: string[]; env?: Record<string, string>; args?: string[] };
   anthropic: { key?: string; baseUrl: string; models: string[] };
   openai: { key?: string; baseUrl?: string; models: string[]; vision: boolean };
+  setup: SetupConfig;
+  /** Reads keys.env again. Undefined when nothing has changed in it. */
+  reread?: () => Pick<ChatConfig, 'anthropic' | 'openai'> | undefined;
 }
 
 const list = (v: string | undefined, d: string) => (v?.trim() ? v : d).split(',').map((s) => s.trim()).filter(Boolean);
@@ -31,15 +39,44 @@ export function readChatConfig(env: NodeJS.ProcessEnv, server: { host: string; p
   const all: EngineId[] = ['claude-code', 'codex', 'anthropic', 'openai'];
   const wanted = list(env.CHAT_ENGINES, all.join(','));
   for (const w of wanted) if (w !== 'none' && !all.includes(w as EngineId)) throw new Error(`CHAT_ENGINES knows ${all.join(', ')} and none, not "${w}".`);
-  const openaiKey = env.OPENAI_API_KEY?.trim() || undefined;
+  const local = ['127.0.0.1', '::1', 'localhost'].includes(server.host) && !server.publicUrl;
+  const user = process.platform === 'win32' ? env.USERPROFILE : env.HOME, home = user ? join(user, `.${APP_SLUG}`) : homeFolder();
+  // Not on a shared server, where every visitor could spend the keys: there they must be set on purpose.
+  let text = '', keys: Record<string, string> = {};
+  const read = () => {
+    keys = local ? readKeys(home) : {};
+    return text !== (text = JSON.stringify(keys));
+  };
+  read();
+  const apis = () => {
+    // The real environment wins, also with an empty value.
+    try { return readApis({ ...keys, ...env }); } catch (e) {
+      const own = readApis(env);
+      console.error(`keys.env is ignored: ${(e as Error).message}`);
+      return own;
+    }
+  };
   return {
-    local: ['127.0.0.1', '::1', 'localhost'].includes(server.host) && !server.publicUrl,
-    engines: all.filter((e) => wanted.includes(e)),
+    local, engines: all.filter((e) => wanted.includes(e)),
     claude: { bin: env.CLAUDE_BIN, models: list(env.CLAUDE_CODE_MODELS, 'default,opus,sonnet,haiku') },
     codex: { bin: env.CODEX_BIN, models: list(env.CODEX_MODELS, 'default') },
+    ...apis(),
+    setup: { home, registry: registry(env.PROGRAM_REGISTRY) },
+    reread: () => (read() ? apis() : undefined),
+  };
+}
+function readApis(env: NodeJS.ProcessEnv): Pick<ChatConfig, 'anthropic' | 'openai'> {
+  const openaiKey = env.OPENAI_API_KEY?.trim() || undefined;
+  return {
     anthropic: { key: env.ANTHROPIC_API_KEY?.trim() || undefined, baseUrl: address(env.ANTHROPIC_BASE_URL, 'ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com', models: list(env.ANTHROPIC_MODELS, 'claude-opus-5-6,claude-sonnet-5-6,claude-haiku-5-5') },
     openai: { key: openaiKey, baseUrl: address(env.OPENAI_BASE_URL, 'OPENAI_BASE_URL') ?? (openaiKey ? 'https://api.openai.com/v1' : undefined), models: list(env.OPENAI_MODELS, ''), vision: env.OPENAI_VISION !== '0' },
   };
+}
+/** Where programs come from. Only for tests and company mirrors, and only from the server's settings. */
+function registry(v: string | undefined): string {
+  const url = address(v, 'PROGRAM_REGISTRY') ?? 'https://registry.npmjs.org';
+  if (!/^https:|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url)) throw new Error('PROGRAM_REGISTRY must use https, except on this computer.');
+  return url;
 }
 
 const Body = z.object({
@@ -61,12 +98,15 @@ export class Chat {
   private memory = new Map<string, { m: Memory; at: number }>();
   private active = new Map<string, AbortController>();
   private seen = new Map<EngineId, { at: number; info: Promise<EngineInfo> }>();
+  private readonly installer: Setup;
 
   constructor(private readonly cfg: ChatConfig, private readonly workspaces: Workspaces) {
+    const { home } = cfg.setup;
     const make: Record<EngineId, () => Engine> = {
-      'claude-code': () => new ClaudeCode(cfg.claude), codex: () => new Codex(cfg.codex), anthropic: () => new Anthropic(cfg.anthropic), openai: () => new OpenAiCompatible(cfg.openai),
+      'claude-code': () => new ClaudeCode({ ...cfg.claude, home }), codex: () => new Codex({ ...cfg.codex, home }), anthropic: () => new Anthropic(cfg.anthropic), openai: () => new OpenAiCompatible(cfg.openai),
     };
     this.engines = new Map(cfg.engines.map((e) => [e, make[e]()]));
+    this.installer = new Setup(cfg.setup, (id) => this.engines.get(id) as LocalEngine | undefined, (id) => this.seen.delete(id));
   }
 
   /**
@@ -81,7 +121,23 @@ export class Chat {
     return this.cfg.local && !proxied && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host ?? '') && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from);
   }
 
+  /** Installing and signing in. The same rule as for using the programs, whatever the request is. */
+  async setup(req: IncomingMessage, what: string, secret: string, body: unknown): Promise<Answer> {
+    if (!this.allowed('claude-code', req)) return { status: 403, body: { error: 'This is possible only on the computer that runs the server.' } };
+    return this.installer.handle(what, body, hashToken(secret));
+  }
+
+  /** Takes over keys that the user has just written into keys.env. */
+  private takeKeys(): void {
+    const next = this.cfg.reread?.();
+    if (!next) return;
+    Object.assign(this.cfg, next);
+    if (this.engines.has('anthropic')) this.engines.set('anthropic', new Anthropic(next.anthropic));
+    if (this.engines.has('openai')) this.engines.set('openai', new OpenAiCompatible(next.openai));
+  }
+
   async list(req: IncomingMessage, fresh: boolean): Promise<EngineInfo[]> {
+    if (fresh) this.takeKeys();
     return Promise.all([...this.engines].filter(([id]) => this.allowed(id, req)).map(([id, e]) => {
       const known = this.seen.get(id);
       if (known && !fresh && Date.now() - known.at < 60_000) return known.info;
@@ -166,6 +222,7 @@ export class Chat {
 
   close(): void {
     for (const a of this.active.values()) a.abort();
+    this.installer.close();
     stopAllPrograms();
   }
 }

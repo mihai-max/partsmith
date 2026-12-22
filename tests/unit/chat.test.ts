@@ -9,7 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { readChatConfig, type ChatConfig } from '../../server/chat/index.ts';
 import { forgetPictures } from '../../server/chat/anthropic.ts';
 import { SCHEMAS } from '../../server/chat/api.ts';
-import { childEnv, findProgram } from '../../server/chat/cli.ts';
+import { childEnv } from '../../server/chat/cli.ts';
+import { findProgram } from '../../server/chat/programs.ts';
 import { readConfig } from '../../server/env.ts';
 import { createApp } from '../../server/index.ts';
 import { mockModels, type Seen } from '../mocks/models.ts';
@@ -43,7 +44,7 @@ afterAll(() => {
 /** A server plus a pretend browser tab that answers every tool call. */
 async function start(o: Partial<ChatConfig> = {}, env: Record<string, string> = {}, tab: (tool: string, args: any) => unknown = () => ({ content: [{ type: 'text', text: 'Built. 1 part.' }, { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgo=' }] })) {
   const cfg = readConfig({ PORT: '0', ...env });
-  const base = readChatConfig({ ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: models.url, OPENAI_BASE_URL: `${models.url}/v1`, CLAUDE_BIN: join(bin, 'claude.mjs'), CODEX_BIN: join(bin, 'codex.mjs'), ...env }, cfg);
+  const base = readChatConfig({ HOME: bin, USERPROFILE: bin, ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: models.url, OPENAI_BASE_URL: `${models.url}/v1`, CLAUDE_BIN: join(bin, 'claude.mjs'), CODEX_BIN: join(bin, 'codex.mjs'), ...env }, cfg);
   const app = createApp(cfg, dir, { ...base, ...o });
   open.push(app.server);
   await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok));
@@ -218,8 +219,8 @@ describe.runIf(posix)('the local programs are locked down', () => {
     expect(() => process.kill(pid, 0)).toThrow();
   });
   it('finds programs without a shell and hides keys from them', () => {
-    expect(findProgram('claude', 'x', join(bin, 'claude.mjs'))).toEqual({ file: process.execPath, prefix: [join(bin, 'claude.mjs')] });
-    expect(findProgram('claude', 'x', join(bin, 'nothing'))).toBeUndefined();
+    expect(findProgram('claude-code', { bin: join(bin, 'claude.mjs') })).toEqual({ file: process.execPath, prefix: [join(bin, 'claude.mjs')] });
+    expect(findProgram('claude-code', { bin: join(bin, 'nothing') })).toBeUndefined();
     process.env.OPENAI_API_KEY = 'x';
     try { expect(childEnv({})).not.toHaveProperty('OPENAI_API_KEY'); } finally { delete process.env.OPENAI_API_KEY; }
   });

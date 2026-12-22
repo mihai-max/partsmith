@@ -2,30 +2,46 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APP_SLUG } from '../../src/config.ts';
-import { capture, childEnv, findProgram, jsonLines, type Finished } from './cli.ts';
+import { capture, childEnv, jsonLines, versionOf, type Finished } from './cli.ts';
+import { findProgram, OWN_COPY, type Program } from './programs.ts';
 import { retell, SHORT_PROMPT } from './prompt.ts';
-import { clean, type ChatEvent, type Context, type Engine, type EngineInfo, type Memory, type ProblemCode, type Request } from './types.ts';
+import { clean, type ChatEvent, type Context, type EngineInfo, type LocalEngine, type Memory, type Method, type ProblemCode, type Request } from './types.ts';
 
 /**
  * The user's own, unmodified Claude Code, started in print mode on this computer. Partsmith never sees the login:
  * signing in happens in Claude Code itself. All built-in tools are off and only the workshop's MCP server is loaded,
  * so a turn can change the model in the tab and nothing else.
  */
-export class ClaudeCode implements Engine {
+export class ClaudeCode implements LocalEngine {
   readonly id = 'claude-code' as const;
-  constructor(private readonly o: { bin?: string; models: string[]; env?: Record<string, string> }) {}
+  readonly signOut = ['auth', 'logout'];
+  constructor(private readonly o: { bin?: string; models: string[]; env?: Record<string, string>; home?: string }) {}
 
-  private program() { return findProgram('claude', '@anthropic-ai/claude-code', this.o.bin); }
+  program() { return findProgram(this.id, this.o); }
+  get fixed() { return !!this.o.bin; }
+  /** Our own copy is updated by Partsmith alone, after asking. Claude Code has a documented switch for that. */
+  env(p: Program, extra: Record<string, string> = {}) { return childEnv({ ...(p.managed ? OWN_COPY : {}), ...extra, ...this.o.env }); }
+  signIn(method: Method) { return ['auth', 'login', ...(method === 'console' ? ['--console'] : [])]; }
+
+  async account(p: Program, signal?: AbortSignal): Promise<{ signedIn?: boolean; account?: string }> {
+    const { out } = await capture(p, ['auth', 'status'], this.env(p), undefined, signal);
+    try {
+      const s = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+      if (typeof s.loggedIn !== 'boolean') return {};
+      // The answer also holds a name and an e-mail address. Only one of these words leaves this function.
+      const plan = /^[a-z]{2,16}$/.exec(String(s.subscriptionType ?? '').toLowerCase())?.[0];
+      const kind = plan ?? ({ 'claude.ai': 'subscription', api_key: 'console', api_key_helper: 'api-key', oauth_token: 'token', third_party: 'third-party' } as Record<string, string>)[s.authMethod];
+      return { signedIn: s.loggedIn, ...(s.loggedIn && kind ? { account: kind } : {}) };
+    } catch { return {}; /* an older version without this command: the first message will tell */ }
+  }
 
   async info(): Promise<EngineInfo> {
     const base = { id: this.id, models: this.o.models };
     const p = this.program();
     if (!p) return { ...base, ready: false, problem: 'not-installed' };
-    const { out } = await capture(p, ['auth', 'status'], childEnv(this.o.env ?? {}));
-    try {
-      if (JSON.parse(out.slice(out.indexOf('{'))).loggedIn === false) return { ...base, ready: false, problem: 'signin' };
-    } catch { /* an older version without this command: the first message will tell */ }
-    return { ...base, ready: true };
+    const [version, { signedIn, account }] = await Promise.all([versionOf(p, this.env(p)), this.account(p)]);
+    const more = { ...(version ? { version } : {}), ...(p.managed ? { managed: true } : {}), ...(account ? { account } : {}) };
+    return signedIn === false ? { ...base, ...more, ready: false, problem: 'signin' } : { ...base, ...more, ready: true };
   }
 
   async *run(r: Request, memory: Memory, c: Context): AsyncGenerator<ChatEvent> {
@@ -42,10 +58,10 @@ export class ClaudeCode implements Engine {
         '--permission-mode', 'dontAsk', '--setting-sources', '', '--disable-slash-commands', '--system-prompt-file', join(dir, 'prompt.txt'),
         ...(r.model && r.model !== 'default' ? ['--model', r.model] : []),
       ];
-      const env = childEnv({
+      const env = this.env(p, {
         WORKSHOP_KEY: c.mcp.key, MCP_TOOL_TIMEOUT: '300000', MAX_MCP_OUTPUT_TOKENS: '60000',
         // Without the first one, "@~/.ssh/id_rsa" in a message puts that file into the conversation, with all tools off.
-        CLAUDE_CODE_DISABLE_ATTACHMENTS: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', ...this.o.env,
+        CLAUDE_CODE_DISABLE_ATTACHMENTS: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       });
       const known = memory.data as string | undefined;
       const result = yield* this.turn(p, [...args, ...(known ? ['--resume', known] : [])], known ? r.text : retell(r.history, r.text), r, env, memory, c);
@@ -58,7 +74,7 @@ export class ClaudeCode implements Engine {
     }
   }
 
-  private async *turn(p: NonNullable<ReturnType<typeof findProgram>>, args: string[], text: string, r: Request, env: Record<string, string>, memory: Memory, c: Context): AsyncGenerator<ChatEvent, 'ok' | 'lost'> {
+  private async *turn(p: Program, args: string[], text: string, r: Request, env: Record<string, string>, memory: Memory, c: Context): AsyncGenerator<ChatEvent, 'ok' | 'lost'> {
     const message = { type: 'user', message: { role: 'user', content: [...r.pictures.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.mime, data: x.data } })), { type: 'text', text }] } };
     const end: Finished = { code: null, stderr: '' };
     let finished = false, streamed = false, checked = false;
