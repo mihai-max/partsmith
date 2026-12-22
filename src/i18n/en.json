@@ -1,0 +1,50 @@
+{
+  "tabs": { "log": "Log", "shape": "Shape", "check": "Check", "move": "Move", "load": "Load", "make": "Make" },
+  "top": { "projects": "Projects", "rename": "Project name", "language": "Language", "theme": "Switch between light and dark", "help": "Keys and help", "main": "Main areas" },
+  "project": {
+    "untitled": "New project", "title": "Projects", "saved": "Saved in this browser", "none": "Nothing saved yet.", "open": "Open", "delete": "Delete",
+    "deleteAsk": "Delete “{name}” from this browser? This cannot be undone.", "examples": "Examples to try", "new": "Start empty", "import": "Open a file",
+    "importHint": "STEP, STL, 3MF and OBJ models, or a project file.", "download": "Save as a file", "bad": "This is not a project file from {app}.", "close": "Close"
+  },
+  "examples": {
+    "push-snail": { "title": "Push-along snail", "text": "A geared toy: roll it and the shell turns." },
+    "hinged-box": { "title": "Hinged box", "text": "Box, lid and pin with play for a printed hinge." },
+    "wall-bracket": { "title": "Wall bracket", "text": "A shelf bracket with a load to test." },
+    "phone-stand": { "title": "Phone stand", "text": "One part, lean and pocket to suit your phone." },
+    "pencil-box": { "title": "Plywood pencil box", "text": "Finger joints to cut from full-size templates." }
+  },
+  "ai": {
+    "connect": "Connect an AI", "offline": "Server not reachable", "connecting": "Connecting…", "waiting": "No AI connected", "linked": "{client} is connected", "someone": "An AI", "working": "{client} is working: {tool}",
+    "replaced": "Another tab has taken over the connection.", "takeover": "Use this tab",
+    "title": "Connect your AI", "intro": "You design by talking to an AI you already use. It reaches this tab through MCP, so {app} needs no API key. Keep this tab open while you work.",
+    "url": "Server address", "key": "Your key", "copy": "Copy", "copied": "Copied",
+    "keyWarn": "Whoever has this key can change the project that is open in this browser. Treat it like a password.",
+    "newKey": "New key", "newKeyHint": "Disconnects every AI that uses the old one.", "newKeyDone": "New key created. Connect your AI again.",
+    "claudeCode": "Claude Code", "claudeCodeText": "Run this once in a terminal:",
+    "apps": "Claude, ChatGPT and other apps with connectors", "appsText": "Add a custom connector with the server address. The app then opens a page here where you allow it. This needs an address that the app can reach over https.",
+    "other": "Any other MCP client", "otherText": "Choose the type “Streamable HTTP”, enter the server address and send this header:",
+    "then": "Then ask, for example:", "sample": "Design a desk hook for headphones, 20 mm table edge, and show it in {app}.",
+    "allowTitle": "Allow access?", "allowText": "“{name}” wants to read and change the projects you open in this browser.", "allowHost": "After you allow it, you return to:",
+    "allowCare": "The name is chosen by the app itself. Allow this only if you have just started connecting it.", "allow": "Allow", "deny": "Do not allow", "allowBad": "This request is not valid. Start again in the app you want to connect."
+  },
+  "log": {
+    "title": "Log", "empty": "Every change to the model appears here.", "ai": "AI", "you": "You", "example": "Example opened", "import": "Import", "sizes": "Changed sizes", "restored": "Restored: {text}",
+    "restore": "Restore", "current": "Current", "comments": "Comments on the model", "noComments": "Press “Comment” below the model, then click a spot to pin one.", "waiting": "Waiting for the AI. Tell it: “Read my comments.”",
+    "remove": "Remove", "done": "Done", "pictures": "Pictures", "addPicture": "Add a photo or sketch", "picturesHint": "Your AI can look at these when you ask it to.", "pictureNote": "What should the AI know about this picture?"
+  },
+  "stage": {
+    "label": "3D model. Arrow keys turn it, plus and minus zoom, 0 fits it.", "comment": "Comment", "fit": "Fit", "iso": "Angle", "front": "Front", "right": "Side", "top": "Top", "explode": "Explode", "sizes": "Sizes",
+    "building": "Building…", "starting": "Loading the geometry engine…", "emptyTitle": "Nothing here yet", "emptyText": "Open an example, import a file, or connect your AI and describe what you need.",
+    "commentHint": "Click the spot you want to comment on.", "commentHere": "Comment on {part}", "commentText": "What should change here?", "pin": "Pin comment", "cancel": "Cancel", "views": "Views"
+  },
+  "shape": {
+    "sizes": "Sizes", "noParams": "This model has no adjustable sizes.", "parts": "Parts", "code": "Model code", "codeHint": "Everything on screen comes from this code. You can edit it by hand.", "build": "Build", "revert": "Discard changes",
+    "volume": "{v} cm³", "reset": "Reset sizes", "problem": "The model could not be built", "line": "Line {line}", "keptOld": "The last working model stays on screen.", "manual": "Edited by hand", "warnings": "Notes", "on": "On", "off": "Off"
+  },
+  "import": { "scale": "Scale", "log": "Imported {name}", "added": "{name} was added. Your AI can now use it.", "failed": "The file could not be opened. {reason}", "type": "Use a STEP, STL, 3MF or OBJ file, a project file, or a picture.", "big": "This file is larger than {mb} MB.", "drop": "Drop the file to open it" },
+  "help": {
+    "title": "Keys and help", "turn": "Turn the model", "zoom": "Zoom", "fit": "Fit the model", "comment": "Comment on the picked face", "pick": "Pick the next or previous face of the chosen part", "tabs": "Switch areas", "escape": "Cancel or close",
+    "about": "{app} {version} is free software under the Apache 2.0 licence. Models are built in your browser; nothing is uploaded unless you connect an AI.", "licences": "Licences"
+  },
+  "error": { "save": "The project could not be saved in this browser. Save it as a file.", "storage": "This browser does not allow storage. Save your work as a file.", "webgl": "This browser cannot show 3D graphics (WebGL is off)." }
+}

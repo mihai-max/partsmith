@@ -1,0 +1,103 @@
+import { strFromU8, strToU8, zipSync } from 'fflate';
+import { APP_SLUG, LIMITS } from '../config';
+import { safeUnzip } from '../core/formats';
+import type { AssetRef, ParamValue, Vec3 } from '../shared/types';
+
+export type Author = 'ai' | 'you' | 'example' | 'import';
+export interface Version {
+  id: string;
+  at: number;
+  by: Author;
+  /** 'sizes' entries are replaced while the user keeps dragging sliders. */
+  kind: 'model' | 'sizes' | 'restore';
+  message: string;
+  code: string;
+  values: Record<string, ParamValue>;
+}
+export interface Comment {
+  id: string;
+  at: number;
+  part: string;
+  face: number;
+  faceInfo: string;
+  point: Vec3;
+  normal: Vec3;
+  text: string;
+  status: 'open' | 'done';
+  reply?: string;
+}
+export interface Reference { id: string; name: string; mime: string; bytes: Uint8Array; note: string }
+export interface Project {
+  id: string;
+  schema: 1;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  code: string;
+  values: Record<string, ParamValue>;
+  versions: Version[];
+  comments: Comment[];
+  assets: AssetRef[];
+  references: Reference[];
+  printer: string;
+}
+
+export const uid = (): string => {
+  const b = crypto.getRandomValues(new Uint8Array(9));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
+};
+
+export function newProject(name: string, code = '', by: Author = 'you', message = ''): Project {
+  const now = Date.now();
+  return {
+    id: uid(), schema: 1, name, createdAt: now, updatedAt: now, code, values: {},
+    versions: code ? [{ id: uid(), at: now, by, kind: 'model', message, code, values: {} }] : [],
+    comments: [], assets: [], references: [], printer: 'bed-256',
+  };
+}
+
+/** One file with everything in it: JSON plus the imported files, zipped. */
+export function packProject(p: Project): Uint8Array {
+  const files: Record<string, Uint8Array> = {};
+  p.assets.forEach((a, i) => (files[`assets/${i}`] = a.bytes));
+  p.references.forEach((r, i) => (files[`references/${i}`] = r.bytes));
+  const { assets, references, ...rest } = p;
+  files['project.json'] = strToU8(JSON.stringify({
+    format: APP_SLUG, ...rest,
+    assets: assets.map((a) => a.name),
+    references: references.map(({ id, name, mime, note }) => ({ id, name, mime, note })),
+  }, null, 1));
+  return zipSync(files, { level: 6 });
+}
+
+const IMAGE = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+/** A project file may come from anyone. Only known fields of the right type survive. */
+export function unpackProject(bytes: Uint8Array): Project {
+  const files = safeUnzip(bytes, (n) => n === 'project.json' || /^(assets|references)\/\d{1,4}$/.test(n));
+  if (!files['project.json']) throw new Error('not-a-project');
+  const j = JSON.parse(strFromU8(files['project.json']));
+  if (j?.format !== APP_SLUG || j.schema !== 1) throw new Error('not-a-project');
+  const s = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+  const n = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const arr = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : []);
+  const vec = (v: unknown): Vec3 => (Array.isArray(v) ? [n(v[0], 0), n(v[1], 0), n(v[2], 0)] : [0, 0, 0]);
+  const values = (v: unknown): Record<string, ParamValue> =>
+    Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 100).filter(([, x]) => ['string', 'boolean'].includes(typeof x) || Number.isFinite(x))) as Record<string, ParamValue>;
+  const now = Date.now();
+  return {
+    id: uid(), schema: 1, name: s(j.name, 120, 'Project') || 'Project', createdAt: n(j.createdAt, now), updatedAt: now,
+    code: s(j.code, LIMITS.codeChars), values: values(j.values), printer: s(j.printer, 40, 'bed-256'),
+    versions: arr(j.versions, 500).map((v) => ({
+      id: uid(), at: n(v?.at, now), by: (['ai', 'you', 'example', 'import'] as const).find((b) => b === v?.by) ?? 'you',
+      kind: (['model', 'sizes', 'restore'] as const).find((b) => b === v?.kind) ?? 'model',
+      message: s(v?.message, 2000), code: s(v?.code, LIMITS.codeChars), values: values(v?.values),
+    })),
+    comments: arr(j.comments, 500).map((c) => ({
+      id: uid(), at: n(c?.at, now), part: s(c?.part, 80), face: n(c?.face, 0), faceInfo: s(c?.faceInfo, 300), point: vec(c?.point), normal: vec(c?.normal),
+      text: s(c?.text, 4000), status: c?.status === 'done' ? ('done' as const) : ('open' as const), reply: c?.reply === undefined ? undefined : s(c.reply, 4000),
+    })),
+    assets: arr(j.assets, 100).map((name, i) => ({ name: s(name, 200, `file-${i}`), bytes: files[`assets/${i}`] ?? new Uint8Array() })),
+    references: arr(j.references, 50).filter((r) => IMAGE.includes(r?.mime)).map((r, i) => ({ id: uid(), name: s(r.name, 200), mime: r.mime, note: s(r.note, 2000), bytes: files[`references/${i}`] ?? new Uint8Array() })),
+  };
+}

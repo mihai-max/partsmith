@@ -1,0 +1,34 @@
+# Decisions
+
+Newest first. Each entry says what was decided, why, and what would change it.
+
+## MCP is the way an AI connects (22 December 2026)
+
+Mihai changed the original brief during the build: "it has to be with MCP". The server therefore holds no
+API keys and calls no AI provider. It runs an MCP endpoint, and the AI the user already has (Claude, ChatGPT,
+Claude Code, any MCP client) calls tools that run in the user's browser tab. This removes the key handling and
+the SSRF risk of a provider proxy, and it works with every provider that has an MCP client.
+Consequence: there is no chat box inside the app. Chat happens in the AI client. The tab shows the model, the
+history and the comments. A built-in chat with API keys could be added later behind the same tool layer.
+
+## Tool calls run in the browser tab
+
+AI-written code never runs on the server. The tab keeps one HTTP stream open to the server, receives tool calls
+over it and posts the results back. A plain stream was chosen over WebSockets because it passes reverse proxies
+without extra configuration.
+
+## The AI's key is derived one-way from the tab's secret
+
+A tab holds a random 256-bit secret. The key for the AI is a SHA-256 of it. The AI can drive the tab but cannot
+pose as the tab. The server is stateless: it keeps only a hash while a tab is connected.
+
+## All computation sits in opaque-origin iframes
+
+Geometry, analysis and simulation each get their own sandboxed iframe and worker. The iframe policy names its one
+script by hash and has no `'self'`, because `'self'` would let code leak data to our own server through script URLs.
+MuJoCo and Open CASCADE need `unsafe-eval` for their bindings; that is confined to these frames.
+
+## Moves copy shapes
+
+In replicad, moving a shape deletes the original. AI-written code uses shapes twice all the time, so the kernel
+wrapper makes every move work on a copy.

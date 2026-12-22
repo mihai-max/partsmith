@@ -1,0 +1,174 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APP_NAME } from '../src/config.ts';
+import { BODY, hostAllowed, originAllowed, readConfig, type ServerConfig } from './env.ts';
+import { mcpHandler } from './mcp.ts';
+import { checkRequest, Codes, metadata, register } from './oauth.ts';
+import { StaticFiles } from './static.ts';
+import { isSecret, isToken, Workspaces } from './workspaces.ts';
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+async function body(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    if ((size += c.length) > limit) throw new HttpError(413, 'Too large.');
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks);
+}
+async function json(req: IncomingMessage, limit: number): Promise<any> {
+  // A cross-site form cannot send this type, so it always triggers a CORS preflight, which we never grant.
+  if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Send JSON.');
+  try {
+    return JSON.parse((await body(req, limit)).toString('utf8'));
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, 'Invalid JSON.');
+  }
+}
+const bearer = (req: IncomingMessage) => /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+
+/** A token bucket per key. Old keys are dropped, so the map cannot grow without end. */
+class RateLimit {
+  private seen = new Map<string, { n: number; at: number }>();
+  constructor(private readonly perMinute: number) {}
+  ok(key: string): boolean {
+    const now = Date.now();
+    if (this.seen.size > 5000) for (const [k, v] of this.seen) if (now - v.at > 60_000) this.seen.delete(k);
+    if (this.seen.size > 20_000) return false;
+    const s = this.seen.get(key) ?? { n: this.perMinute, at: now };
+    s.n = Math.min(this.perMinute, s.n + ((now - s.at) / 60_000) * this.perMinute) - 1;
+    s.at = now;
+    this.seen.set(key, s);
+    return s.n >= 0;
+  }
+}
+
+export function createApp(cfg: ServerConfig, dir: string): { server: Server; workspaces: Workspaces } {
+  const files = new StaticFiles(dir);
+  const workspaces = new Workspaces(cfg.maxTabs);
+  const mcp = mcpHandler(workspaces);
+  const codes = new Codes();
+  const perToken = new RateLimit(240), oauthLimit = new RateLimit(60);
+  const reply = (res: ServerResponse, status: number, value: object, extra: Record<string, string> = {}) =>
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }).end(JSON.stringify(value));
+
+  const server = createServer((req, res) => {
+    route(req, res).catch((e) => {
+      if (res.headersSent) return res.destroy();
+      const known = e instanceof HttpError;
+      // Bodies and headers hold tokens and private designs, so only the kind of error is logged.
+      if (!known) console.error(`${req.method} ${String(req.url).split('?')[0]}: ${e?.name ?? 'Error'}`);
+      reply(res, known ? e.status : 500, { error: known ? e.message : 'Internal error.' });
+    });
+  });
+  server.requestTimeout = 120_000;
+  server.headersTimeout = 20_000;
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const hostHeader = req.headers.host ?? '';
+    if (!hostAllowed(cfg, req.headers.host)) throw new HttpError(403, `This host name is not allowed. Set PUBLIC_URL or ALLOWED_HOSTS on the server.`);
+    const url = new URL(req.url ?? '/', 'http://x');
+    const path = url.pathname;
+    const base = cfg.publicUrl?.origin ?? `http://${hostHeader}`;
+    const dynamic = path === '/mcp' || path.startsWith('/bridge/') || path.startsWith('/oauth/');
+    if (dynamic && path !== '/oauth/authorize' && !originAllowed(cfg, req.headers.origin, hostHeader)) throw new HttpError(403, 'This origin is not allowed.');
+
+    if (path === '/mcp') return serveMcp(req, res, base);
+    if (path === '/healthz') return void reply(res, 200, { ok: true });
+
+    if (path === '/bridge/open' || path === '/bridge/result') {
+      if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+      const secret = bearer(req);
+      if (!isSecret(secret)) throw new HttpError(401, 'Unknown workspace.');
+      if (path === '/bridge/open') {
+        req.resume();
+        if (!workspaces.open(secret, res)) throw new HttpError(503, 'Too many open tabs on this server.');
+        return;
+      }
+      const m = await json(req, BODY.result);
+      if (typeof m?.id !== 'string') throw new HttpError(400, 'Missing id.');
+      return void reply(res, workspaces.settle(secret, m.id, m.result) ? 200 : 404, {});
+    }
+
+    if (path.startsWith('/.well-known/oauth-protected-resource')) return void reply(res, 200, metadata.resource(base));
+    if (path.startsWith('/.well-known/oauth-authorization-server')) return void reply(res, 200, metadata.server(base));
+    if (path.startsWith('/oauth/')) {
+      if (!oauthLimit.ok(req.socket.remoteAddress ?? '')) throw new HttpError(429, 'Too many requests.');
+      if (path === '/oauth/register' && req.method === 'POST') {
+        const r = register(await json(req, BODY.small));
+        return void reply(res, r.status, r.body);
+      }
+      if (path === '/oauth/token' && req.method === 'POST') {
+        const r = codes.redeem(new URLSearchParams((await body(req, BODY.small)).toString('utf8')));
+        return void reply(res, r.status, r.body);
+      }
+      if (path === '/oauth/authorize' && req.method === 'GET') {
+        // The consent page is part of the app. It shows what the server confirms, not what the link claims.
+        if (files.serve(req, res, '/index.html')) return;
+      }
+      if (path === '/oauth/check' && req.method === 'POST') {
+        const ok = checkRequest(await json(req, BODY.small), `${base}/mcp`);
+        if (!ok) throw new HttpError(400, 'invalid_request');
+        return void reply(res, 200, { name: ok.client.name, host: new URL(ok.request.redirect_uri).host });
+      }
+      if (path === '/oauth/approve' && req.method === 'POST') {
+        const secret = bearer(req);
+        if (!isSecret(secret)) throw new HttpError(401, 'Unknown workspace.');
+        const ok = checkRequest(await json(req, BODY.small), `${base}/mcp`);
+        if (!ok) throw new HttpError(400, 'invalid_request');
+        return void reply(res, 200, { redirect: codes.issue(secret, ok.request, base) });
+      }
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && files.serve(req, res, path === '/' ? '/index.html' : path)) return;
+    throw new HttpError(404, 'Not found.');
+  }
+
+  async function serveMcp(req: IncomingMessage, res: ServerResponse, base: string): Promise<void> {
+    const token = bearer(req);
+    if (!isToken(token)) {
+      req.resume();
+      return void reply(res, 401, { error: 'invalid_token' }, { 'WWW-Authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
+    }
+    if (!perToken.ok(token)) throw new HttpError(429, 'Too many requests.');
+    const abort = new AbortController();
+    res.on('close', () => abort.abort());
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && k !== 'authorization') headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+    const hasBody = req.method === 'POST';
+    const raw = hasBody ? await body(req, BODY.mcp) : undefined;
+    const request = new Request(`${base}/mcp`, { method: req.method, headers, body: raw as any, signal: abort.signal });
+    if (raw && raw.length < 20_000) {
+      const name = /"clientInfo"\s*:\s*\{[^}]*?"name"\s*:\s*"([^"\\]{1,60})"/.exec(raw.toString('utf8'))?.[1];
+      if (name) workspaces.notice(token, name);
+    }
+    const r = await mcp.fetch(request, { authInfo: { token, clientId: 'workspace', scopes: [], extra: { url: base } } });
+    res.writeHead(r.status, { ...Object.fromEntries(r.headers), 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
+    if (r.body) for await (const chunk of r.body as any) if (!res.write(chunk)) await new Promise((ok) => (res.once('drain', ok), res.once('close', ok)));
+    res.end();
+  }
+
+  return { server, workspaces };
+}
+
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
+  const cfg = readConfig();
+  const dir = process.env.STATIC_DIR ?? join(dirname(fileURLToPath(import.meta.url)), import.meta.filename.endsWith('.ts') ? '../dist' : '../dist');
+  const { server, workspaces } = createApp(cfg, dir);
+  server.listen(cfg.port, cfg.host, () => {
+    const a = server.address();
+    const port = typeof a === 'object' && a ? a.port : cfg.port;
+    console.log(`${APP_NAME} is running at ${cfg.publicUrl?.origin ?? `http://${cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host === '0.0.0.0' ? 'localhost' : cfg.host}:${port}`}`);
+  });
+  for (const s of ['SIGINT', 'SIGTERM'] as const)
+    process.on(s, () => {
+      workspaces.closeAll();
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 3000).unref();
+    });
+}
