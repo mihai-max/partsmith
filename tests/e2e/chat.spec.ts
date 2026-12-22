@@ -128,8 +128,11 @@ test('a second tab, a server that is gone and an AI from outside are named in th
   await expect(page.locator('.composer .line')).toHaveCount(0);
   await other.close();
 
-  await page.route('**/chat/engines', (r) => r.abort());
+  let tries = 0;
+  await page.route('**/chat/engines', (r) => (tries++, r.abort()));
   await page.reload();
+  // The app tries again by itself once its connection is up. The button is for the case that this fails as well.
+  await expect.poll(() => tries).toBeGreaterThan(1);
   await expect(page.locator('.composer')).toContainText('server does not answer');
   await page.unroute('**/chat/engines');
   await page.locator('.composer').getByRole('button', { name: 'Check again' }).click();
