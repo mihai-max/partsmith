@@ -2,6 +2,48 @@
 
 Newest first. Each entry says what was decided, why, and what would change it.
 
+## The interface is a cutting mat with one open tool (22 December 2026)
+
+Mihai asked for a complete redesign with Impeccable and Unslop. Three fixed columns with five equal tabs became a start screen, a chat, the model and
+one tool at a time. The model lies on a mat printed true to scale, so its size can be read without a dimension line. DESIGN.md and PRODUCT.md hold the rules.
+Impeccable gave the method and the check of the code; none of its text or code is in the repository.
+
+## Partsmith installs Claude Code and Codex itself (22 December 2026)
+
+Mihai asked for it: "if cc or codex is not installed ask whether to install and handle the login flow in the app". Partsmith downloads the vendor's own package for this
+computer from npm, checks and unpacks it into its own folder. No npm, no Node, no administrator rights and no install scripts are needed, and the user's other
+installations stay untouched. The alternatives were `npm install -g` (needs npm, runs scripts, changes the system) and the vendors' install scripts
+(`curl | sh`, nothing to check beforehand). Our copy updates only when the user agrees again; Claude Code's own updater is off for it (`DISABLE_UPDATES`), except when someone pastes the shown command into a terminal of their own.
+
+## The sign-in stays with the vendors
+
+Anthropic's terms forbid others to collect or pass on logins. So Partsmith runs `claude auth login` and `codex login`, waits, and asks the program afterwards whether it worked.
+Codes that must be pasted go into a real terminal, never into the page. What would change this: an official way for apps to offer the sign-in.
+
+## A browser that a sign-in opened is never closed
+
+On Linux it can belong to the process group of the program. For a sign-in on Linux, only the program itself and processes of its group that run the same file, Claude Code, Codex, Node or Bun are stopped.
+
+## Electron for the desktop app
+The app needs Node for the server and for Claude Code and Codex, and the sandbox was tested only in Chromium. Electron brings both, the same
+on every system. A shell around the system's web view would be about 100 MB smaller but would mean three browser engines to test.
+
+## The window loads partsmith://app/, not http://127.0.0.1
+Storage belongs to an address. With http, a different port would be a different, empty workshop. It also keeps the window's key out of the page.
+
+## A fixed port with a fallback
+Port 47821 stays the same so that the address in other AI apps keeps working. If it is taken, a free port is better than no start.
+
+## No start without the sandbox
+The launcher in an AppImage quietly adds `--no-sandbox` where the system blocks the sandbox. Projects from strangers contain code, so the app stops and
+names the .deb, which sets up the permission.
+
+## No automatic updates
+An updater needs signed builds and a connection that the user did not ask for.
+
+## Drafts, not releases
+The workflow never publishes. A person looks at the files first.
+
 ## The chat runs the user's own Claude Code and Codex (22 December 2026)
 
 Mihai asked for a built-in chat that can use his Claude and ChatGPT plans on his own computer. The server starts the installed,

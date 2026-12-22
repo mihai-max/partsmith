@@ -65,6 +65,40 @@ The chat can start programs with your login, so it has its own rules. The code i
 | A turn that never ends | 80 tool calls, 40 rounds, 20 minutes, and the whole process group is stopped when you press Stop or close the page |
 | Markup in answers | Answers become text nodes. Links are not clickable. |
 
+## Installing and signing in
+
+| Risk | Defence |
+| --- | --- |
+| A website, an AI over MCP or model code starts an installation or a sign-in | Same rules as for using the programs: this computer only, local host name, no proxy headers, the tab's secret (the key of an AI is not accepted), origin check, JSON body. In the desktop app also the key of the window. |
+| The page is made to install something else | The page can only confirm the version the server has just offered. Package names are fixed in `programs.ts`, the address of npm comes from the server's settings. |
+| A changed or damaged download | Only from npm's own host over https, without redirects, not larger than offered, and the SHA-512 checksum from npm must match before anything is unpacked |
+| A hostile package | Own small unpacker (`untar.ts`): only files and folders, no links, no paths that lead outside or mean something on Windows, limits for size and number. No install scripts run. Nothing counts as installed before the program has started once. |
+| A link or a program planted in `~/.partsmith` | The folders for programs, for the terminal script and for running the programs have mode 700 and must be real folders of the user. A program behind a link, of another user or writable by others is not started. |
+| Partsmith gets hold of a login | It starts the vendor's unchanged program with its own sign-in command and only reads whether someone is signed in and the kind of plan. There is no field for codes or keys in the page, and it does not open the programs' credential files. |
+| A false sign-in page | Links are passed on only for `claude.com`, `claude.ai`, `platform.claude.com`, `console.anthropic.com` and `auth.openai.com` over https, and only to the tab that started the sign-in |
+| Codes or names in messages | Program output is not logged. Error texts lose addresses, e-mail addresses, keys and everything that looks like a code. |
+| Two Partsmiths install at the same time | Each unpacks into its own folder. Only one at a time may give a version its name, change `current` or delete an old version; a lock left by a crash counts for one minute. |
+| Command injection through a path | No shell is used. The script for the terminal quotes its paths; on Windows, a path with characters that `cmd.exe` could misread is not opened, only shown. |
+| Keys in the page | `keys.env` has mode 600. The page learns only its path. |
+
+## The desktop app
+
+The app is the same server and page in one program. `desktop/main.ts` holds all of its special rules.
+
+| Risk | Defence |
+| --- | --- |
+| Another program, account or website on this computer uses the page, the chat or the bridge | Every start makes a random 256-bit key, which only the app's main process knows. Without it every path except `/mcp` and `/healthz` is a 404, also the OAuth ones. The comparison takes constant time. `/mcp` needs the user's key as always. |
+| Code in the page reaches the computer | Sandbox and context isolation are on, Node is off, there is no preload script and no message channel to the main process |
+| The window shows something foreign | It loads only `partsmith://app/`. Navigation elsewhere, new windows, webviews and requests to other addresses are refused, and Chromium cannot look up any host name. |
+| A link starts a program | Only `https:` links leave the app, to the system's browser |
+| Camera, microphone, location, USB and so on | All refused. The page may only write text to the clipboard. |
+| The sandbox is missing | The app refuses to start, for example as an AppImage on Ubuntu. Only `PARTSMITH_NO_SANDBOX=1` together with `--no-sandbox` overrides this. |
+| Other programs use the app as a tool | Electron's fuses: no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no `--inspect`, code only from the archive. On macOS and Windows the archive is checked against a hash. |
+| Remote debugging reads the projects | Refused for the normal profile. It works only with another `--user-data-dir`, which the tests use. |
+| Changed installers | The workflow pins its actions by hash, only the job that makes the draft can write, and `SHA256SUMS` lists every file |
+
+Tests: `tests/unit/window-key.test.ts`, and `tests/desktop/smoke.mjs` against the packed app.
+
 ## Tests
 
 `tests/unit/chat.test.ts` covers the rules for the chat, with stand-ins for the two programs.
@@ -113,3 +147,26 @@ container settings. Firefox and Safari have not been tested at all, and the sand
 - Codex keeps a few harmless tools of its own, such as listing the resources of our MCP server.
 - Anyone who can open a shared server can spend its API keys. Thirty messages a minute per address is the only limit.
 - The switches were checked with Claude Code 2.1.355 and Codex 0.179.0 against a mock model. A later version may behave differently.
+
+Installing and signing in:
+
+- Partsmith trusts npm: the checksum comes from the same host as the file. Someone who can publish as the vendor, or who controls npm or a certificate authority your computer trusts, can
+  give you a different program. npm's signatures and the build attestations are not checked.
+- Without the desktop app, another person with an account on the same computer can open the page while Partsmith runs, and so also install, remove, sign in or sign out the two programs.
+  The link of a running sign-in is not shown to them.
+- Other programs that run under your own account can change everything in your home folder, also these programs. File modes do not protect against them.
+- On Windows, the folder has the rights of your user folder; Partsmith sets none of its own.
+- After "Open in a terminal", the window belongs to you: Partsmith does not close it. The same goes for the text editor.
+- The desktop app and a second Partsmith share the folder. After two installations at once, the last one is the one in use.
+- A server that is killed hard (`SIGKILL`, power failure) can leave a sign-in running until it is finished or closed, and an unfinished download of up to 600 MB.
+  The download is deleted by the first installation or removal more than six hours later. A normal end leaves nothing.
+- Error texts are filtered by patterns. A short code in an unusual sentence could pass, and would be seen only by tabs on this computer.
+
+The desktop app:
+
+- The installers are unsigned unless certificates are set up. `SHA256SUMS` shows damage and mix-ups, but whoever can change the release can change that file too.
+- There is no update check, so security fixes in Electron reach you only when you install a new version.
+- Programs that run under your own account can read the app's files, including the key for the AI. The app cannot prevent that.
+- Electron checks the archive on macOS and Windows only, not on Linux. The two files of Open CASCADE lie outside it, because the LGPL lets you replace them. They run inside the sandbox.
+- Programs on this computer can see that something answers on port 47821.
+- The app asks your login shell for its `PATH` at start (macOS and Linux), so your shell's start files run.

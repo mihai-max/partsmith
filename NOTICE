@@ -13,6 +13,8 @@ This product includes third-party software. The main parts are:
 - MuJoCo (@mujoco/mujoco). Apache-2.0.
 - Manifold (manifold-3d). Apache-2.0.
 - three.js. MIT.
-- Barlow and Barlow Semi Condensed fonts. SIL Open Font License 1.1.
+- Atkinson Hyperlegible Next, by the Braille Institute. SIL Open Font License 1.1.
+- Lucide icons. ISC.
+- Electron and Chromium, in the desktop app only. MIT and others; their licence texts are inside the app.
 
 The full list with all licence texts is in THIRD_PARTY_LICENSES.
