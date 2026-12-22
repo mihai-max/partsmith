@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 8137, mock = 8138;
+const port = Number(process.env.E2E_PORT ?? 8137), mock = port + 1;
 // CI uses stand-ins for the local programs. Set CLAUDE_BIN and CODEX_BIN to wrappers around the real ones to test those.
 const bin = (name: string) => process.env[`${name.toUpperCase()}_BIN`] ?? resolve(`tests/mocks/fake-${name}.mjs`);
 export default defineConfig({

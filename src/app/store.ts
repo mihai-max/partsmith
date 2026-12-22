@@ -1,13 +1,15 @@
-import { batch, computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { EXAMPLES, type ExampleId } from '../examples';
 import type { AssetRef, ModelData, ModelError, ParamValue } from '../shared/types';
 import { db } from './db';
 import { t } from './i18n';
 import { KernelClient } from './kernel-client';
-import { newProject, uid, type Author, type Comment, type Project, type Reference, type Version } from './project';
+import { newProject, pictureOk, uid, type Author, type Comment, type Project, type Reference, type Version } from './project';
 import type { Pick, Viewer } from './viewer';
 
-export type Tab = 'log' | 'shape' | 'check' | 'move' | 'load' | 'make';
+/** '' means that no tool is open. 'chat' counts as a tool on narrow screens only; on wide ones it has its own column. */
+export type Tab = '' | 'chat' | 'shape' | 'check' | 'move' | 'load' | 'make' | 'export' | 'log';
+export type SettingsPage = 'ai' | 'apps' | 'general' | 'help';
 export type PickMode = 'none' | 'comment' | 'held' | 'loaded';
 
 export const kernel = new KernelClient();
@@ -19,10 +21,11 @@ export const tab = signal<Tab>('shape');
 export const pickMode = signal<PickMode>('none');
 export const selection = signal<Pick | null>(null);
 export const toast = signal<{ text: string; bad?: boolean } | null>(null);
-export const dialog = signal<'' | 'projects' | 'connect' | 'help'>('');
+/** The start screen, or the workbench with the open project. A project is always loaded, also behind the start screen. */
+export const screen = signal<'start' | 'work'>('start');
+export const settingsPage = signal<SettingsPage | ''>('');
+export const chatOpen = signal(true);
 export const explode = signal(0);
-/** Raised when someone clicks a pin, so the side panel can show the comment. */
-export const pinned = signal(0);
 /** Counts model builds, so results that belong to an older shape can be recognised. */
 export const revision = signal(0);
 /** Set once by the viewport component. */
@@ -45,6 +48,9 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 export function update(change: Partial<Project>): void {
   if (!project.value) return;
   project.value = { ...project.value, ...change, updatedAt: Date.now() };
+  saveSoon();
+}
+function saveSoon(): void {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 400);
 }
@@ -75,6 +81,46 @@ function show(m: ModelData, keepCamera: boolean): void {
   }
 }
 
+const PICTURES = 50;
+const whenIdle: (fn: () => void) => void = typeof requestIdleCallback === 'function' ? (fn) => requestIdleCallback(fn, { timeout: 3000 }) : (fn) => setTimeout(fn, 200);
+let pictureTimer: ReturnType<typeof setTimeout> | undefined;
+/** Gives the newest version its picture for the history. Sizes wait until the slider has come to rest. */
+function takePicture(): void {
+  clearTimeout(pictureTimer);
+  const p = project.value, last = p?.versions.at(-1), rev = revision.value;
+  if (!p || !last || last.thumb || last.code !== p.code) return;
+  pictureTimer = setTimeout(() => whenIdle(() => {
+    const now = project.value, v = stage.viewer;
+    if (!now || !v || now.id !== p.id || revision.value !== rev || busy.value) return;
+    let thumb: string;
+    try {
+      thumb = plainSnapshot(v);
+    } catch {
+      return; // no picture is better than a broken build
+    }
+    if (!pictureOk(thumb)) return;
+    // Every change saves the whole project, so only the newest versions keep a picture.
+    const old = now.versions.length - PICTURES;
+    project.value = { ...now, versions: now.versions.map((x, i) => (x.id === last.id ? { ...x, thumb } : i < old && x.thumb ? { ...x, thumb: undefined } : x)) };
+    saveSoon();
+  }), last.kind === 'sizes' ? 2000 : 400);
+}
+/** The model as built: without the marks, the force arrow and the exploded view that a tool may be showing. */
+function plainSnapshot(v: Viewer): string {
+  const { marks, scene } = v as unknown as { marks: Hideable; scene: { children: (Hideable & { name: string })[] } };
+  const hide = [marks, ...scene.children.filter((c) => c.name === 'arrow')].filter((o) => o.visible);
+  const spread = explode.value;
+  if (spread) v.setExplode(0);
+  for (const o of hide) o.visible = false;
+  try {
+    return v.snapshot('iso', 320, 240, 'image/jpeg');
+  } finally {
+    for (const o of hide) o.visible = true;
+    if (spread) v.setExplode(spread);
+  }
+}
+type Hideable = { visible: boolean };
+
 let runs = 0;
 async function rebuild(code: string, values: Record<string, ParamValue>, assets: AssetRef[], scope: string) {
   const id = ++runs;
@@ -101,6 +147,7 @@ export async function applyCode(code: string, by: Author, message: string, optio
   const first = !model.value;
   show(r.model, !first);
   update({ code, values, assets, versions: [...project.value!.versions, version] });
+  takePicture();
   return r;
 }
 
@@ -129,6 +176,7 @@ export async function applyValues(by: Author): Promise<{ ok: true; model: ModelD
   if (last?.kind === 'sizes' && last.by === by && last.code === p.code) versions[versions.length - 1] = { ...entry, id: last.id };
   else versions.push(entry);
   update({ values, versions });
+  takePicture();
   return r;
 }
 
@@ -138,7 +186,7 @@ export async function restore(id: string, by: Author = 'you') {
   return applyCode(v.code, by, v.message || t('log.sizes'), { values: v.values, kind: 'restore' });
 }
 
-export async function open(p: Project, byAi = false): Promise<void> {
+export async function open(p: Project, byAi = false, reveal = true): Promise<void> {
   // Projects saved by version 0.1 have no chat yet.
   p = { ...p, chat: p.chat ?? [], chatId: p.chatId ?? uid() };
   if (byAi) p = { ...p, ...chatHooks.carry() };
@@ -152,7 +200,8 @@ export async function open(p: Project, byAi = false): Promise<void> {
     selection.value = null;
     pickMode.value = 'none';
     explode.value = 0;
-    dialog.value = '';
+    settingsPage.value = '';
+    if (reveal) screen.value = 'work';
   });
   stage.viewer?.setExplode(0);
   stage.viewer?.setModel(null, false);
@@ -164,7 +213,8 @@ export async function open(p: Project, byAi = false): Promise<void> {
     if (!Object.keys(p.values).length) {
       const values = cleanValues(r.model);
       update({ values, versions: p.versions.map((v, i) => (i === p.versions.length - 1 ? { ...v, values } : v)) });
-    } else update({});
+    } else void db.setSetting('last', p.id).catch(() => {}); // looking at a project does not make it the newest
+    takePicture();
   } else problem.value = r.error;
 }
 
@@ -173,15 +223,20 @@ export const openExample = (id: ExampleId) => {
   return open(newProject(t(`examples.${id}.title`), e.code, 'example', t('log.example')));
 };
 
+/** Loads the last project behind the start screen, so that an AI connected from outside always has something to work on. */
 export async function start(): Promise<void> {
+  try {
+    if (sessionStorage.getItem('screen') === 'work') screen.value = 'work'; // a reload stays where it was
+  } catch { /* storage is off */ }
+  effect(() => { try { sessionStorage.setItem('screen', screen.value); } catch { /* storage is off */ } });
   try {
     const last = await db.getSetting<string>('last');
     const p = last ? await db.load(last) : undefined;
-    if (p) return await open(p);
+    if (p) return await open(p, false, false);
   } catch {
     say(t('error.storage'), true);
   }
-  await openExample('push-snail');
+  await open(newProject(t('project.untitled')), false, false);
 }
 
 const MODEL_FILES = /\.(step|stp|stl|3mf|obj)$/i;

@@ -16,6 +16,46 @@ const DIR: Record<ViewName, Vec3> = {
   iso: [-0.75, -1, 0.7], front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], top: [0, -0.0001, 1], bottom: [0, -0.0001, -1],
 };
 
+const MATS = [[160, 120], [220, 160], [300, 220], [450, 300], [600, 450], [900, 600], [1200, 900], [2000, 1500]];
+
+function printMat(w: number, h: number, colors: { mat: string; print: string }): HTMLCanvasElement {
+  const px = 2048 / w, c = document.createElement('canvas');
+  c.width = 2048;
+  c.height = Math.round(h * px);
+  const g = c.getContext('2d')!, small = w > 700 ? 50 : 10, big = small * 5, edge = small === 10 ? 10 : 50;
+  g.fillStyle = colors.mat;
+  g.beginPath();
+  g.roundRect(0, 0, c.width, c.height, 5 * px * (w / 300));
+  g.fill();
+  g.strokeStyle = g.fillStyle = colors.print;
+  g.font = `600 ${Math.max(20, small * 0.36 * px)}px 'Atkinson Hyperlegible Next Variable', sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const line = (x0: number, y0: number, x1: number, y1: number, width: number, alpha: number) => {
+    g.globalAlpha = alpha;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(x0 * px, c.height - y0 * px);
+    g.lineTo(x1 * px, c.height - y1 * px);
+    g.stroke();
+  };
+  for (const [len, across, flip] of [[w, h, false], [h, w, true]] as const) {
+    const n = Math.floor((len - edge * 2) / small);
+    for (let i = 0; i <= n; i++) {
+      const v = edge + i * small, main = i % (big / small) === 0;
+      const at = (a: number, b: number): [number, number] => (flip ? [b, a] : [a, b]);
+      line(...at(v, edge), ...at(v, edge + Math.floor((across - edge * 2) / small) * small), main ? 3 : 1.5, main ? 0.75 : 0.32);
+      for (let k = 1; k < 10 && i < n; k++) line(...at(v + (k * small) / 10, edge), ...at(v + (k * small) / 10, edge - (small / 10) * (k === 5 ? 2.4 : 1.5)), 1.2, 0.6);
+      if (main) {
+        g.globalAlpha = 0.95;
+        const [x, y] = at(v, edge * 0.42);
+        g.fillText(String((i * small) / 10), x * px, c.height - y * px);
+      }
+    }
+  }
+  return c;
+}
+
 /** The 3D stage. It draws only when something changed. */
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
@@ -32,7 +72,7 @@ export class Viewer {
   private explode = 0;
   private offsets: THREE.Vector3[] = [];
   private disposed = false;
-  private colors = { plate: '#d5dcdf', grid: '#aeb9bf', edge: '#17212b', mark: '#2a2f8f' };
+  private colors = { desk: '#e3e8e4', mat: '#2b7a61', print: '#b9e0d0', edge: '#16211d' };
   /** Called after every drawn frame, so HTML labels can follow the model. */
   onFrame?: () => void;
   onPick?: (p: Pick | null, e: PointerEvent) => void;
@@ -70,7 +110,7 @@ export class Viewer {
 
   setColors(c: Partial<Viewer['colors']>): void {
     Object.assign(this.colors, c);
-    this.scene.background = new THREE.Color(this.colors.plate);
+    this.scene.background = new THREE.Color(this.colors.desk);
     for (const p of this.parts) (p.lines.material as THREE.LineBasicMaterial).color.set(this.colors.edge);
     this.drawPlate();
     this.invalidate();
@@ -177,32 +217,32 @@ export class Viewer {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /** The model lies on a cutting mat of a real size. Its print is true to scale, with numbers in centimetres. */
   private drawPlate(): void {
-    for (const o of [...this.helpers.children]) {
-      (o as THREE.Mesh).geometry?.dispose();
+    for (const o of [...this.helpers.children] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]) {
+      o.geometry.dispose();
+      o.material.map?.dispose();
+      o.material.dispose();
       this.helpers.remove(o);
     }
     const empty = this.box.isEmpty();
     const c = empty ? new THREE.Vector3() : this.box.getCenter(new THREE.Vector3());
-    const span = empty ? 200 : Math.max(...this.box.getSize(new THREE.Vector3()).toArray());
-    const cell = span > 400 ? 50 : span > 60 ? 10 : 5;
-    const half = Math.ceil((span * 1.1) / cell) * cell;
+    const size = empty ? new THREE.Vector3(120, 90, 0) : this.box.getSize(new THREE.Vector3());
+    const [w, h] = MATS.find(([w, h]) => w >= size.x * 1.7 + 40 && h >= size.y * 1.7 + 40) ?? [Math.ceil((size.x * 1.7) / 500) * 500, Math.ceil((size.y * 1.7) / 500) * 500];
     const z = (empty ? 0 : this.box.min.z) - 0.05;
-    const cx = Math.round(c.x / cell) * cell, cy = Math.round(c.y / cell) * cell;
-    const pts: number[][] = [[], []];
-    for (let v = -half; v <= half; v += cell) {
-      const major = Math.round((v / cell) % 5) === 0 ? 1 : 0;
-      pts[major].push(cx + v, cy - half, z, cx + v, cy + half, z, cx - half, cy + v, z, cx + half, cy + v, z);
-    }
-    pts.forEach((p, i) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-      this.helpers.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.colors.grid, transparent: true, opacity: i ? 0.85 : 0.35 })));
-    });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.ShadowMaterial({ opacity: 0.2 }));
-    floor.position.set(cx, cy, z - 0.02);
-    floor.receiveShadow = true;
-    this.helpers.add(floor);
+    const map = new THREE.CanvasTexture(printMat(w, h, this.colors));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const flat = new THREE.PlaneGeometry(w, h);
+    // One-sided, so that the model stays visible from below.
+    const mat = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }));
+    mat.position.set(c.x, c.y, z);
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(w * 3, h * 3), new THREE.ShadowMaterial({ opacity: 0.26 }));
+    shade.position.set(c.x, c.y, z + 0.01);
+    shade.receiveShadow = true;
+    mat.renderOrder = -2;
+    shade.renderOrder = -1;
+    this.helpers.add(mat, shade);
   }
 
   private autoOffsets(model: ModelData | null): void {

@@ -13,6 +13,8 @@ export interface Version {
   message: string;
   code: string;
   values: Record<string, ParamValue>;
+  /** A small picture for the history, see `pictureOk`. */
+  thumb?: string;
 }
 export interface Comment {
   id: string;
@@ -86,6 +88,10 @@ export function packProject(p: Project): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
+const PICTURE_CHARS = 60_000;
+/** Only a small JPEG in base64 counts as a version picture. It may come from a file made by anyone. */
+export const pictureOk = (v: unknown): v is string => typeof v === 'string' && v.length <= PICTURE_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+
 const IMAGE = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 /** A project file may come from anyone. Only known fields of the right type survive. */
@@ -110,6 +116,7 @@ export function unpackProject(bytes: Uint8Array): Project {
       id: uid(), at: when(v?.at), by: (['ai', 'you', 'example', 'import'] as const).find((b) => b === v?.by) ?? 'you',
       kind: (['model', 'sizes', 'restore'] as const).find((b) => b === v?.kind) ?? 'model',
       message: s(v?.message, 2000), code: s(v?.code, LIMITS.codeChars), values: values(v?.values),
+      ...(pictureOk(v?.thumb) ? { thumb: v.thumb } : {}),
     })),
     comments: arr(j.comments, 500).map((c) => ({
       id: uid(), at: when(c?.at), part: s(c?.part, 80), face: n(c?.face, 0), faceInfo: s(c?.faceInfo, 300), point: vec(c?.point), normal: vec(c?.normal),

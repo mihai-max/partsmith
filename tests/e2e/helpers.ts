@@ -3,16 +3,26 @@ import { expect, type Page } from '@playwright/test';
 
 export async function ready(page: Page, path = '/'): Promise<void> {
   await page.goto(path);
+  // Most tests want a model on the bench. The snail is the example with the most parts.
+  if (path === '/') await openExample(page, 'Push-along snail');
+}
+export async function openExample(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(name) }).first().click();
+  await page.waitForFunction(() => (window as any).__partsmith.model(), null, { timeout: 90_000 });
   await settled(page);
 }
 export async function settled(page: Page): Promise<void> {
   await expect(page.locator('.notice .spin')).toHaveCount(0, { timeout: 90_000 });
 }
 
+/** Reads the key for other AI apps from the settings, like a person would. */
 export async function token(page: Page): Promise<string> {
-  await page.locator('.status').click();
-  const header = await page.locator('code', { hasText: /^Authorization: Bearer psm_/ }).textContent();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('tab', { name: 'Other apps' }).click();
+  const header = await dialog.locator('code', { hasText: /^Authorization: Bearer psm_/ }).textContent();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   return header!.replace('Authorization: Bearer ', '');
 }
 

@@ -1,0 +1,27 @@
+canvas:focus-visible { outline-offset: -4px; }
+.stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--desk); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.commenting canvas { cursor: crosshair; }
+.dims { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dims path { stroke: var(--panel); stroke-width: 4; fill: none; stroke-linecap: round; }
+.dims path + path { stroke: var(--ink); stroke-width: 1.5; }
+.dims text { fill: var(--ink); font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--panel); stroke-width: 9px; stroke-linejoin: round; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pins > * { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.pin, .tag { display: grid; place-items: center; width: 28px; height: 28px; background: var(--tag); color: var(--on-tag); font-weight: 700; font-size: var(--t-small); border: 0; border-radius: 50% 50% 50% 0; }
+.pin { margin: -28px 0 0 0; cursor: pointer; border: 2px solid var(--panel); width: 32px; height: 32px; margin-top: -32px; }
+.pin-card { width: 272px; margin: 10px 0 0 10px; padding: var(--s3); background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); display: grid; gap: var(--s2); }
+.pin-card span { display: block; font-weight: 650; margin-bottom: 4px; }
+.notice { position: absolute; top: 14px; left: 50%; translate: -50% 0; background: var(--panel); padding: 8px 14px; border-radius: var(--r); box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: var(--s3); padding: var(--s5); color: var(--on-mat); }
+.empty p { max-width: 24rem; }
+.stage-bar { position: absolute; left: 50%; translate: -50% 0; bottom: 14px; display: flex; gap: 2px; align-items: center; padding: 4px; background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+.stage-bar .btn { border-color: transparent; white-space: nowrap; flex: none; }
+.stage-bar .btn[aria-pressed='true'] { border-color: transparent; }
+.stage-bar hr { width: 1px; height: 24px; border: 0; background: var(--line); margin: 0 4px; flex: none; }
+.explode { display: flex; align-items: center; gap: var(--s2); padding: 0 10px; font-weight: 550; flex: none; }
+.explode input { width: 110px; }
+@media (max-width: 760px) { .stage-bar { bottom: 6px; } .stage-bar .word { display: none; } .pin-card { width: 236px; } }
+/* With chat and a tool open the stage is narrow: the named buttons keep their icon. */
+.stage { container-type: size; }
+@container (max-width: 760px) { .stage-bar .word { display: none; } .stage-bar .btn { padding-inline: 10px; } .explode input { width: 84px; } }

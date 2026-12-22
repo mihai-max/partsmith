@@ -1,0 +1,103 @@
+/* The world: a cutting mat on a desk. White panels, one green for actions and the current choice, knife orange only for marks on the model. */
+:root {
+  --desk: #e3e8e4; --mat: #2b7a61; --mat-print: #b9e0d0; --on-mat: #ffffff; --edge: #16211d;
+  --panel: #fbfcfb; --inset: #edf1ee; --ink: #16211d; --soft: #51605a; --line: #cfd8d2;
+  --accent: #116149; --accent-hover: #0b4b38; --on-accent: #ffffff; --accent-soft: #dbebe3;
+  --tag: #ff9a3d; --on-tag: #2a1500;
+  --bad: #b3261e; --bad-bg: #fbe7e4; --warn: #7a4a00; --warn-bg: #ffefd9; --good: #17693f; --good-bg: #dff1e6;
+  --shadow: 0 8px 28px rgb(18 40 32 / 0.18);
+  --r: 8px; --r-small: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --t-small: 0.875rem; --t-body: 1rem; --t-h3: 1rem; --t-h2: 1.125rem; --t-h1: 1.5rem;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --desk: #101513; --mat: #26332e; --mat-print: #8fa89d; --on-mat: #edf3f0; --edge: #050807;
+    --panel: #1a211e; --inset: #252e2a; --ink: #e8eeeb; --soft: #a6b4ae; --line: #38443f;
+    --accent: #72d2ab; --accent-hover: #93e0c0; --on-accent: #06281c; --accent-soft: #203c31;
+    --bad: #ff9c92; --bad-bg: #44211e; --warn: #ffc37d; --warn-bg: #402c12; --good: #83d8a8; --good-bg: #1d3a2a;
+    --shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --desk: #101513; --mat: #26332e; --mat-print: #8fa89d; --on-mat: #edf3f0; --edge: #050807;
+  --panel: #1a211e; --inset: #252e2a; --ink: #e8eeeb; --soft: #a6b4ae; --line: #38443f;
+  --accent: #72d2ab; --accent-hover: #93e0c0; --on-accent: #06281c; --accent-soft: #203c31;
+  --bad: #ff9c92; --bad-bg: #44211e; --warn: #ffc37d; --warn-bg: #402c12; --good: #83d8a8; --good-bg: #1d3a2a;
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--panel); color: var(--ink); font: 400 var(--t-body)/1.45 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; overflow: hidden; accent-color: var(--accent); scrollbar-color: var(--line) transparent; }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset, blockquote, figure { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: var(--t-h1); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: var(--t-h2); font-weight: 650; line-height: 1.3; }
+h3 { font-size: var(--t-h3); font-weight: 650; line-height: 1.35; }
+a { color: var(--accent); text-underline-offset: 0.18em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+::selection { background: var(--accent); color: var(--on-accent); }
+::placeholder { color: var(--soft); opacity: 1; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sandbox-frame { position: absolute; width: 0; height: 0; border: 0; visibility: hidden; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hint, .soft { color: var(--soft); }
+.hint { font-size: var(--t-small); }
+.num { font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.gap { flex: 1; }
+.icon-svg { width: 20px; height: 20px; flex: none; stroke-width: 1.8; }
+
+/* Controls. One shape everywhere. Kinds: main (one per area), plain, quiet, danger. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-small); padding: 6px 12px; min-height: 36px; font-weight: 550; line-height: 1.25; cursor: pointer; text-decoration: none; color: var(--ink); transition: background-color 150ms, border-color 150ms; }
+.btn:hover:not(:disabled) { background: var(--inset); border-color: var(--soft); }
+.btn:active:not(:disabled) { background: var(--accent-soft); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.main:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.btn.quiet { background: transparent; border-color: transparent; padding-inline: 8px; color: var(--accent); }
+.btn.quiet:hover:not(:disabled) { background: var(--inset); }
+.btn.danger { color: var(--bad); }
+.btn.icon { width: 36px; padding: 0; }
+.btn.file { position: relative; }
+.btn.file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.btn.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+select, input[type='text'], input[type='number'], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-small); padding: 6px 8px; min-height: 36px; }
+select:hover, input[type='text']:hover, input[type='number']:hover, textarea:hover { border-color: var(--soft); }
+textarea { width: 100%; resize: vertical; display: block; }
+.switch, .choice { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.switch small { display: block; color: var(--soft); font-size: var(--t-small); }
+.switch input { appearance: none; width: 42px; height: 24px; flex: none; margin: 0; border: 2px solid var(--soft); border-radius: 12px; background: radial-gradient(circle at 10px 50%, var(--soft) 6px, transparent 7px); cursor: pointer; }
+.switch input:checked { background: radial-gradient(circle at 28px 50%, var(--on-accent) 6px, transparent 7px) var(--accent); border-color: var(--accent); }
+.choice select { max-width: 60%; }
+
+/* Messages inside a panel: tinted box with an icon, no side stripe */
+.alert { padding: var(--s3); border-radius: var(--r-small); background: var(--bad-bg); overflow-wrap: anywhere; }
+.alert .hint { color: inherit; }
+.working { display: flex; gap: 10px; align-items: center; color: var(--soft); }
+.spin { width: 16px; height: 16px; border: 2.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
+@keyframes spin { to { rotate: 1turn; } }
+progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--inset); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--inset); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+.copy { display: flex; gap: var(--s2); align-items: stretch; }
+.copy code { flex: 1; min-width: 0; background: var(--inset); padding: 8px 10px; border-radius: var(--r-small); overflow-wrap: anywhere; font: 0.85rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
+kbd { font: inherit; font-weight: 650; }
+
+dialog { border: 0; padding: 0; background: var(--panel); color: var(--ink); border-radius: var(--r); box-shadow: var(--shadow); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+dialog.wide { width: min(860px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgb(10 24 18 / 0.5); }
+.dialog-body { padding: var(--s5); display: grid; gap: var(--s3); }
+.dialog-body > * { min-width: 0; }
+.dialog-body > header { display: flex; justify-content: space-between; align-items: center; }
+.toast { position: fixed; left: 50%; bottom: 80px; translate: -50% 0; background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: var(--r-small); max-width: min(560px, calc(100vw - 24px)); z-index: 20; overflow-wrap: anywhere; }
+.toast.bad { background: var(--bad-bg); color: var(--ink); border: 1px solid var(--bad); }
+.drop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; font-size: var(--t-h1); font-weight: 650; background: color-mix(in srgb, var(--mat) 90%, transparent); color: var(--on-mat); }
+@media (max-width: 760px) { .btn, select, input[type='text'], input[type='number'] { min-height: 44px; } .btn.icon { width: 44px; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 3s !important; transition: none !important; } }

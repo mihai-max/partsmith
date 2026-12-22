@@ -6,6 +6,16 @@ export type BridgeState = 'connecting' | 'waiting' | 'linked' | 'offline' | 'rep
 export const bridge = signal<{ state: BridgeState; client?: string; at?: number; working?: string }>({ state: 'connecting' });
 export const token = signal('');
 
+export interface AppInfo { version: string; desktop: boolean; platform: 'mac' | 'windows' | 'linux' | 'other'; mcp: string }
+/** What the server says about itself. In the desktop app the address for other programs is not the one of this page. */
+export const app = signal<AppInfo | null>(null);
+export async function loadApp(): Promise<void> {
+  try {
+    const r = await fetch('/app.json');
+    if (r.ok) app.value = await r.json();
+  } catch { /* the page then says that the server does not answer */ }
+}
+
 let secret = '';
 let stream: AbortController | undefined;
 
@@ -36,6 +46,16 @@ export async function newKey(reconnect = true): Promise<void> {
   if (reconnect) stream?.abort();
 }
 
+let wake = () => {};
+/** Tries again at once, or takes the connection back from another tab. */
+export function reconnect(): void {
+  const { state } = bridge.value;
+  if (state !== 'offline' && state !== 'replaced') return;
+  bridge.value = { state: 'connecting' };
+  if (state === 'replaced') void connect();
+  else wake();
+}
+
 export async function connect(): Promise<void> {
   for (let wait = 1000; ; wait = Math.min(wait * 2, 30_000)) {
     const s = await workspaceSecret();
@@ -57,7 +77,10 @@ export async function connect(): Promise<void> {
     } catch { /* try again below */ }
     if (bridge.value.state === 'replaced') return;
     bridge.value = { ...bridge.value, state: 'offline', working: undefined };
-    await new Promise((ok) => setTimeout(ok, wait));
+    await new Promise<void>((ok) => {
+      const timer = setTimeout(ok, wait);
+      wake = () => { clearTimeout(timer); wait = 500; ok(); };
+    });
   }
 }
 

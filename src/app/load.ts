@@ -3,7 +3,7 @@ import type { FeaInput, FeaResult } from '../core/fea';
 import { guessMaterial, MATERIALS } from '../core/materials';
 import { faceNear, faceTriangles, type FaceRef } from '../core/pick';
 import type { ModelData, Vec3 } from '../shared/types';
-import { analyse, runCheck } from './analysis';
+import { ahead, analyse, runCheck } from './analysis';
 import { model, project, revision, stage } from './store';
 
 export type Direction = 'down' | 'up' | 'left' | 'right' | 'front' | 'back' | 'press' | 'pull' | 'free';
@@ -49,7 +49,8 @@ export function forceOf(m: ModelData, s: LoadSettings): Vec3 {
   return [d[0] * s.newton, d[1] * s.newton, d[2] * s.newton];
 }
 
-export async function runLoad(s: LoadSettings): Promise<NonNullable<typeof loadRun.value>> {
+export const runLoad = (s: LoadSettings) => ahead(() => calculate(s));
+async function calculate(s: LoadSettings): Promise<NonNullable<typeof loadRun.value>> {
   const m = model.value;
   if (!m) throw new Error('No model is open.');
   const key = loadKey();
@@ -85,7 +86,8 @@ export async function runLoad(s: LoadSettings): Promise<NonNullable<typeof loadR
 
 export type Shown = 'stress' | 'use' | 'shift';
 const RAMP = [[235, 238, 250], [190, 199, 238], [137, 150, 218], [84, 97, 186], [44, 52, 143], [22, 26, 84]];
-export const OVER = [196, 40, 28];
+const OVER = [196, 40, 28];
+export const OVER_CSS = `rgb(${OVER.join()})`;
 export function ramp(t: number): [number, number, number] {
   const x = Math.min(0.9999, Math.max(0, t)) * (RAMP.length - 1), i = Math.floor(x), f = x - i;
   return [0, 1, 2].map((k) => RAMP[i][k] + (RAMP[i + 1][k] - RAMP[i][k]) * f) as [number, number, number];

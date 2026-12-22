@@ -1,54 +1,45 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME } from '../../config';
-import { bridge } from '../bridge';
-import { lang, LANGUAGES, setLang, t, type Lang } from '../i18n';
-import { dialog, model, pickMode, project, selection, stage, tab, toast, update, type Tab } from '../store';
+import { problemCount } from '../analysis';
+import { t } from '../i18n';
+import { openFile } from '../open-file';
+import { chatOpen, model, openComments, pickMode, project, screen, selection, settingsPage, stage, tab, toast, update, type Tab } from '../store';
 import { Button } from './bits';
+import { ChatPanel } from './ChatPanel';
 import { CheckPanel } from './CheckPanel';
-import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
+import { ExportPanel } from './ExportPanel';
+import { HistoryPanel } from './HistoryPanel';
+import { Hammer, History, Mark, MessageSquare, Printer, Rotate3d, Settings, Share, SlidersHorizontal, Weight, X } from './icons';
 import { LoadPanel } from './LoadPanel';
-import { connectionText, SidePanel } from './LogPanel';
 import { MakePanel } from './MakePanel';
 import { MovePanel } from './MovePanel';
+import { SettingsDialog } from './Settings';
 import { ShapePanel } from './ShapePanel';
-import { applyViewerColors, Stage } from './Stage';
+import { Stage } from './Stage';
+import { Start } from './Start';
 
-const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [
-  { id: 'shape', panel: ShapePanel },
-  { id: 'check', panel: CheckPanel },
-  { id: 'move', panel: MovePanel },
-  { id: 'load', panel: LoadPanel },
-  { id: 'make', panel: MakePanel },
+type Tool = Exclude<Tab, '' | 'chat'>;
+const TOOLS: { id: Tool; panel: ComponentType; icon: ComponentType<{ class?: string }> }[] = [
+  { id: 'shape', panel: ShapePanel, icon: SlidersHorizontal },
+  { id: 'check', panel: CheckPanel, icon: Printer },
+  { id: 'move', panel: MovePanel, icon: Rotate3d },
+  { id: 'load', panel: LoadPanel, icon: Weight },
+  { id: 'make', panel: MakePanel, icon: Hammer },
+  { id: 'log', panel: HistoryPanel, icon: History },
 ];
+const EXPORT = { id: 'export' as const, panel: ExportPanel, icon: Share };
+const toggle = (id: Tab) => (tab.value = tab.value === id ? '' : id);
 
-function theme(): 'light' | 'dark' {
-  const set = document.documentElement.dataset.theme;
-  return set === 'dark' || set === 'light' ? set : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function Header() {
-  const flip = () => {
-    const next = theme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch { /* storage is off */ }
-    applyViewerColors();
-  };
+function TopBar() {
   return (
     <header class="top">
-      <span class="brand">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 1v9M12 14v9M1 12h9M14 12h9" /></svg>
-        {APP_NAME}
-      </span>
-      {project.value && <input class="title" aria-label={t('top.rename')} value={project.value.name} maxLength={120} onChange={(e) => update({ name: e.currentTarget.value.trim() || t('project.untitled') })} />}
-      <Button onClick={() => (dialog.value = 'projects')}>{t('top.projects')}</Button>
+      <button type="button" class="brand" title={t('nav.home')} aria-label={`${APP_NAME}: ${t('nav.home')}`} onClick={() => (screen.value = 'start')}><Mark /><span>{APP_NAME}</span></button>
+      {project.value && <input type="text" class="title" aria-label={t('top.rename')} value={project.value.name} maxLength={120} onChange={(e) => update({ name: e.currentTarget.value.trim() || t('project.untitled') })} />}
       <span class="gap" />
-      <button type="button" class={`btn status ${bridge.value.state}`} onClick={() => (dialog.value = 'connect')}><span class="lamp" aria-hidden="true" /><span>{connectionText()}</span></button>
-      <select aria-label={t('top.language')} value={lang.value} onChange={(e) => setLang(e.currentTarget.value as Lang)}>
-        {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-      </select>
-      <Button class="icon" aria-label={t('top.theme')} title={t('top.theme')} onClick={flip}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" class="fill" /></svg></Button>
-      <Button class="icon" aria-label={t('top.help')} title={t('top.help')} onClick={() => (dialog.value = 'help')}>?</Button>
+      <Button class="wide-only" kind="quiet" onClick={() => (chatOpen.value = !chatOpen.value)}><MessageSquare class="icon-svg" />{t(chatOpen.value ? 'nav.hideChat' : 'nav.showChat')}</Button>
+      <Button class="icon" kind="quiet" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={() => (settingsPage.value = 'ai')}><Settings class="icon-svg" /></Button>
+      <Button kind="main" disabled={!model.value} aria-expanded={tab.value === 'export'} onClick={() => toggle('export')}><Share class="icon-svg" />{t('nav.export')}</Button>
     </header>
   );
 }
@@ -64,7 +55,7 @@ function stepFace(by: number): void {
   const [a, b, c] = [0, 1, 2].map((k) => mesh.indices[tri * 3 + k] * 3);
   const mid = [0, 1, 2].map((k) => (mesh.positions[a + k] + mesh.positions[b + k] + mesh.positions[c + k]) / 3) as [number, number, number];
   selection.value = { part, face, point: mid, normal: [mesh.normals[a], mesh.normals[a + 1], mesh.normals[a + 2]] };
-  if (pickMode.value === 'none') stage.viewer?.markFaces([{ part, faces: [face], color: '#f2b705' }]);
+  if (pickMode.value === 'none') stage.viewer?.markFaces([{ part, faces: [face], color: '#ff9a3d' }]);
 }
 
 export function App() {
@@ -72,15 +63,15 @@ export function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.key === 'Escape' && !dialog.value) {
+      if (screen.value !== 'work' || settingsPage.value) return;
+      if (e.key === 'Escape') {
         pickMode.value = 'none';
         selection.value = null;
         stage.viewer?.markFaces([]);
       }
-      if (e.ctrlKey || e.metaKey || e.altKey || dialog.value || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
-      const tabs: Tab[] = ['log', ...PANELS.map((p) => p.id)];
-      if (tabs[Number(e.key) - 1] && el.tagName !== 'CANVAS') tab.value = tabs[Number(e.key) - 1];
-      else if (tabs[Number(e.key) - 1]) tab.value = tabs[Number(e.key) - 1];
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      const tool = TOOLS[Number(e.key) - 1];
+      if (tool) toggle(tool.id);
       else if (e.key === 'n' || e.key === 'p') stepFace(e.key === 'n' ? 1 : -1);
       else if (e.key === 'c' && model.value) {
         pickMode.value = 'comment';
@@ -91,22 +82,35 @@ export function App() {
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const active = PANELS.find((p) => p.id === tab.value) ?? PANELS[0];
-  const Panel = active.panel;
-  const tabButton = (id: Tab) => (
-    <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab.value === id} aria-controls="tools" class={`${id} ${tab.value === id ? 'on' : ''} ${id === active.id ? 'keep' : ''}`} onClick={() => (tab.value = id)}>{t(`tabs.${id}`)}</button>
-  );
+  const active = [...TOOLS, EXPORT].find((x) => x.id === tab.value);
+  const work = screen.value === 'work', chat = tab.value === 'chat';
+  const badge = { check: problemCount(), log: openComments.value.length } as Partial<Record<Tool, number>>;
   return (
-    <div class={`app show-${tab.value === 'log' ? 'log' : 'tools'}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setDrag(false); }}
+    <div class={`app ${work ? 'work' : ''} ${active || chat ? 'has-tool' : ''} ${chat ? 'show-chat' : ''} ${chatOpen.value ? '' : 'no-chat'}`}
+      onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer?.files[0]; if (f) void openFile(f); }}>
-      <Header />
-      <main class="stage-wrap"><Stage /></main>
-      <nav class="tabs" role="tablist" aria-label={t('top.main')}>{tabButton('log')}{PANELS.map((p) => tabButton(p.id))}</nav>
-      <aside class="side log-side" aria-label={t('tabs.log')}><SidePanel /></aside>
-      <div class="side tool-side" id="tools" role="tabpanel" aria-labelledby={`tab-${active.id}`}><Panel /></div>
-      {dialog.value === 'projects' && <ProjectsDialog />}
-      {dialog.value === 'connect' && <ConnectDialog />}
-      {dialog.value === 'help' && <HelpDialog />}
+      {!work && <Start />}
+      {/* The workbench stays mounted behind the start screen: the 3D view also draws the pictures that an AI asks for. */}
+      <div class="bench" hidden={!work}>
+        <TopBar />
+        <aside class="chat-side" aria-label={t('nav.chat')}><ChatPanel /></aside>
+        <main class="stage-wrap"><Stage /></main>
+        {active && (
+          <section class="tool-side" id="tool" role="tabpanel" aria-labelledby={`tool-${active.id}`}>
+            <header><h2 id="tool-title">{t(`nav.${active.id}`)}</h2><Button class="icon" kind="quiet" aria-label={t('nav.closeTool', { tool: t(`nav.${active.id}`) })} onClick={() => (tab.value = '')}><X class="icon-svg" /></Button></header>
+            <div class="tool-body"><active.panel /></div>
+          </section>
+        )}
+        <nav class="rail" role="tablist" aria-orientation="vertical" aria-label={t('nav.tools')}>
+          <button type="button" role="tab" class="chat" aria-selected={chat} onClick={() => toggle('chat')}><MessageSquare class="icon-svg" />{t('nav.chat')}</button>
+          {TOOLS.map(({ id, icon: Icon }) => (
+            <button key={id} type="button" role="tab" id={`tool-${id}`} aria-controls="tool" aria-selected={tab.value === id} class={id === 'log' ? 'last' : ''} onClick={() => toggle(id)}>
+              <Icon class="icon-svg" />{t(`nav.${id}`)}{!!badge[id] && <span class="badge">{badge[id]}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {settingsPage.value && <SettingsDialog />}
       {toast.value && <div class={`toast ${toast.value.bad ? 'bad' : ''}`} role={toast.value.bad ? 'alert' : 'status'}>{toast.value.text}</div>}
       {drag && <div class="drop">{t('import.drop')}</div>}
     </div>

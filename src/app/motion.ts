@@ -4,6 +4,7 @@ import { isMove, makeTree, poses, qRot, withGears } from '../core/kinematics';
 import { fillFactor, guessMaterial } from '../core/materials';
 import type { MotionInput, MotionResult } from '../core/motion';
 import type { ModelData, Vec3 } from '../shared/types';
+import { ahead } from './analysis';
 import { model, project, revision, stage } from './store';
 import { Sandbox } from './sandbox-host';
 
@@ -45,7 +46,7 @@ export async function simulate(s: MotionSettings, extra: Partial<MotionInput> = 
       drives: Object.fromEntries(Object.entries(s.motors).filter(([, v]) => v.on && v.speed).map(([k, v]) => [k, v.speed])),
       start: {}, drop: s.hold ? 0 : s.drop, push: s.pushOn && !s.hold ? { direction: DIR[s.pushDir], speed: s.pushSpeed } : undefined, ...extra,
     };
-    const result = await sandbox.call<MotionResult>('simulate', input, LIMITS.analysisMs);
+    const result = await ahead(() => sandbox.call<MotionResult>('simulate', input, LIMITS.analysisMs));
     if (key !== motionKey()) throw new Error('The model changed during the simulation.');
     run.value = { key, result };
     stage.viewer?.include(...sweptBounds(m, result));

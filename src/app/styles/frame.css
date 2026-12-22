@@ -1,0 +1,43 @@
+/* Workbench: chat | stage | open tool | rail. The stage takes whatever the others leave. */
+.app, .bench { height: 100%; }
+.bench[hidden] { display: grid; position: fixed; inset: 0; visibility: hidden; z-index: -1; }
+.work .bench { display: grid; grid-template: 'top top top top' 52px 'chat stage tool rail' minmax(0, 1fr) / var(--chat, 360px) minmax(0, 1fr) var(--tool, 0) 84px; }
+.has-tool .bench { --tool: 348px; }
+.no-chat .bench { --chat: 0; }
+.top { grid-area: top; display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s3); border-bottom: 1px solid var(--line); min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 700; font-size: var(--t-h2); }
+.brand svg { width: 28px; height: 28px; flex: none; }
+button.brand { background: none; border: 0; border-radius: var(--r-small); padding: 4px 8px 4px 4px; cursor: pointer; }
+button.brand:hover { background: var(--inset); }
+input[type='text'].title { border-color: transparent; background: transparent; font-weight: 550; width: 18rem; min-width: 5rem; flex: 0 1 auto; text-overflow: ellipsis; }
+input[type='text'].title:hover, input[type='text'].title:focus { border-color: var(--line); background: var(--panel); }
+.chat-side { grid-area: chat; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--line); }
+.no-chat .chat-side { display: none; }
+.stage-wrap { grid-area: stage; min-width: 0; min-height: 0; }
+.tool-side { grid-area: tool; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.tool-side > header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--s2) var(--s2) var(--s2) var(--s4); min-height: 52px; }
+.tool-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.rail { grid-area: rail; display: flex; flex-direction: column; gap: 2px; padding: var(--s2) 6px; border-left: 1px solid var(--line); background: var(--inset); overflow: auto; }
+.rail button { position: relative; display: grid; justify-items: center; gap: 3px; background: none; border: 0; border-radius: var(--r-small); padding: 9px 2px 7px; font-size: 0.8rem; font-weight: 550; line-height: 1.15; color: var(--soft); cursor: pointer; text-align: center; hyphens: auto; }
+.rail button:hover { color: var(--ink); background: var(--panel); }
+.rail button[aria-selected='true'], .rail button[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+.rail .badge { position: absolute; top: 5px; right: 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; background: var(--tag); color: var(--on-tag); }
+.rail .last { margin-top: auto; }
+.rail .chat { display: none; }
+
+@media (max-width: 1100px) and (min-width: 761px) { .work:not(.no-chat) .bench { --chat: 300px; } .work.has-tool .bench { --chat: 0; --tool: 320px; } .work.has-tool .chat-side { display: none; } }
+/* Phone: the model above, one sheet below, the rail as a bar at the bottom edge. */
+@media (max-width: 760px) {
+  .work .bench { grid-template: 'top' 52px 'stage' minmax(0, 46fr) 'tool' minmax(0, 54fr) 'rail' auto / minmax(0, 1fr); }
+  .work:not(.has-tool) .bench { grid-template-rows: 52px minmax(0, 1fr) 0 auto; }
+  .show-chat .bench { grid-template-rows: 52px minmax(0, 30fr) minmax(0, 70fr) auto; }
+  .chat-side { grid-area: tool; border: 0; border-top: 1px solid var(--line); display: none; }
+  .show-chat .chat-side { display: block; }
+  .tool-side { border: 0; border-top: 1px solid var(--line); }
+  .show-chat .tool-side { display: none; }
+  .rail { flex-direction: row; border: 0; border-top: 1px solid var(--line); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  .rail button { flex: 1 0 68px; }
+  .rail .chat { display: grid; }
+  .rail .last { margin: 0; }
+  .brand span, .wide-only { display: none; }
+}

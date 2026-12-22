@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Vec3 } from '../../shared/types';
 import { n, t } from '../i18n';
-import { addComment, busy, explode, model, openComments, openExample, pickMode, pinned, problem, project, selection, stage, tab } from '../store';
+import { addComment, busy, changeComment, explode, model, openComments, pickMode, problem, project, screen, selection, stage, tab } from '../store';
 import { Viewer, type ViewName } from '../viewer';
 import { Button } from './bits';
+import { Box, Check, Maximize, MessageSquarePlus, Ruler } from './icons';
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export function applyViewerColors(): void {
-  stage.viewer?.setColors({ plate: css('--plate'), grid: css('--grid'), edge: css('--edge'), mark: css('--blue') });
+  stage.viewer?.setColors({ desk: css('--desk'), mat: css('--mat'), print: css('--mat-print'), edge: css('--edge') });
 }
 
 /** Overall sizes as drafting dimension lines, drawn over the canvas. */
@@ -39,7 +40,7 @@ function drawDimensions(svg: SVGSVGElement, v: Viewer): void {
     label.setAttribute('x', String((p.x + q.x) / 2));
     label.setAttribute('y', String((p.y + q.y) / 2));
     label.textContent = n(r.len, 1);
-    out.push(path, label);
+    out.push(path, path.cloneNode() as SVGPathElement, label);
   }
   svg.replaceChildren(...out);
 }
@@ -58,6 +59,7 @@ export function Stage() {
   const pins = useRef<HTMLDivElement>(null);
   const [showDims, setShowDims] = useState(true);
   const [draft, setDraft] = useState('');
+  const [shown, setShown] = useState('');
   const [noGl, setNoGl] = useState(false);
   const showDimsRef = useRef(showDims);
   showDimsRef.current = showDims;
@@ -98,7 +100,7 @@ export function Stage() {
   const sel = selection.value;
   const commenting = pickMode.value === 'comment';
   useEffect(() => {
-    if (commenting) stage.viewer?.markFaces(sel ? [{ part: sel.part, faces: [sel.face], color: '#f2b705' }] : []);
+    if (commenting) stage.viewer?.markFaces(sel ? [{ part: sel.part, faces: [sel.face], color: '#ff9a3d' }] : []);
   }, [sel, commenting, m]);
   const stop = () => {
     pickMode.value = 'none';
@@ -114,16 +116,21 @@ export function Stage() {
       <svg ref={dims} class="dims" aria-hidden="true" />
       <div class="pins" ref={pins}>
         {m && openComments.value.map((c, i) => (
-          <button key={c.id} class="pin" type="button" data-at={[...c.point, partIndex(c.part)].join()} title={c.text} onClick={() => { tab.value = 'log'; pinned.value++; }} aria-label={`${t('stage.comment')} ${i + 1}: ${c.text}`}>{i + 1}</button>
+          <button key={c.id} class="pin" type="button" data-at={[...c.point, partIndex(c.part)].join()} title={c.text} onClick={() => { stop(); setShown(shown === c.id ? '' : c.id); }} aria-expanded={shown === c.id} aria-label={`${t('stage.comment')} ${i + 1}: ${c.text}`}>{i + 1}</button>
+        ))}
+        {m && openComments.value.filter((c) => c.id === shown).map((c) => (
+          <div key={`card-${c.id}`} class="pin-card" data-at={[...c.point, partIndex(c.part)].join()}>
+            <label><span>{c.part}</span><textarea rows={3} value={c.text} onChange={(e) => e.currentTarget.value.trim() && changeComment(c.id, { text: e.currentTarget.value.trim() })} /></label>
+            <div class="row"><Button onClick={() => { changeComment(c.id, { status: 'done' }); setShown(''); }}><Check class="icon-svg" />{t('log.done')}</Button><Button kind="danger" onClick={() => { changeComment(c.id, null); setShown(''); }}>{t('log.remove')}</Button></div>
+          </div>
         ))}
         {commenting && sel && m && (
-          <form class="pin-form" data-at={[...sel.point, sel.part].join()} onSubmit={(e) => {
+          <form class="pin-card" data-at={[...sel.point, sel.part].join()} onSubmit={(e) => {
             e.preventDefault();
             if (!draft.trim()) return;
             addComment(sel, draft.trim());
             setDraft('');
             stop();
-            tab.value = 'log';
           }}>
             <label>
               <span>{t('stage.commentHere', { part: m.parts[sel.part].name })}</span>
@@ -142,18 +149,19 @@ export function Stage() {
         <div class="empty">
           <h2>{t('stage.emptyTitle')}</h2>
           <p>{t('stage.emptyText')}</p>
-          <div class="row"><Button kind="main" onClick={() => openExample('hinged-box')}>{t('examples.hinged-box.title')}</Button></div>
+          <div class="row"><Button onClick={() => (screen.value = 'start')}>{t('nav.home')}</Button></div>
         </div>
       )}
 
       {m && (
         <div class="stage-bar">
-          <Button aria-pressed={commenting} onClick={() => { if (commenting) stop(); else { pickMode.value = 'comment'; selection.value = null; } }}>{t('stage.comment')}</Button>
-          <div class="group" role="group" aria-label={t('stage.views')}>
-            {(['iso', 'front', 'right', 'top'] as const).map((v) => <Button key={v} onClick={() => view(v)}>{t(`stage.${v}`)}</Button>)}
-            <Button onClick={() => stage.viewer?.fit()}>{t('stage.fit')}</Button>
-          </div>
-          <Button aria-pressed={showDims} onClick={() => setShowDims(!showDims)}>{t('stage.sizes')}</Button>
+          <Button aria-pressed={commenting} title={t('stage.comment')} onClick={() => { setShown(''); if (commenting) stop(); else { pickMode.value = 'comment'; selection.value = null; } }}><MessageSquarePlus class="icon-svg" /><span class="word">{t('stage.comment')}</span></Button>
+          <Button aria-pressed={showDims} title={t('stage.sizes')} onClick={() => setShowDims(!showDims)}><Ruler class="icon-svg" /><span class="word">{t('stage.sizes')}</span></Button>
+          <hr />
+          <Button aria-label={t('stage.iso')} title={t('stage.iso')} class="icon" onClick={() => view('iso')}><Box class="icon-svg" /></Button>
+          {(['front', 'right', 'top'] as const).map((v) => <Button key={v} onClick={() => view(v)}>{t(`stage.${v}`)}</Button>)}
+          <Button class="icon" aria-label={t('stage.fit')} title={t('stage.fit')} onClick={() => stage.viewer?.fit()}><Maximize class="icon-svg" /></Button>
+          {m.parts.length > 1 && <hr />}
           {m.parts.length > 1 && (
             <label class="explode"><span>{t('stage.explode')}</span>
               <input type="range" min={0} max={1} step={0.02} value={explode.value} onInput={(e) => { explode.value = Number(e.currentTarget.value); stage.viewer?.setExplode(explode.value); }} />

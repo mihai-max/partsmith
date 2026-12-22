@@ -124,10 +124,10 @@ test('an endless loop is stopped and the app stays usable', async ({ page, baseU
   // The page must answer while the loop runs.
   await page.waitForTimeout(3000);
   const t0 = Date.now();
-  await page.getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(Date.now() - t0).toBeLessThan(2000);
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   const r = await run;
   expect(r.isError).toBe(true);
   expect(r.text).toContain('ran for more than 30 seconds');

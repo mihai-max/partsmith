@@ -1,0 +1,47 @@
+{
+ "push-snail": {
+  "width": 151.3,
+  "height": 126,
+  "size": [
+   115,
+   60,
+   87
+  ]
+ },
+ "hinged-box": {
+  "width": 130.5,
+  "height": 104,
+  "size": [
+   90,
+   73,
+   39
+  ]
+ },
+ "wall-bracket": {
+  "width": 183,
+  "height": 151.8,
+  "size": [
+   40,
+   120,
+   90
+  ]
+ },
+ "phone-stand": {
+  "width": 138,
+  "height": 126,
+  "size": [
+   72,
+   72,
+   90
+  ]
+ },
+ "pencil-box": {
+  "width": 187.3,
+  "height": 182.8,
+  "size": [
+   100,
+   80,
+   100
+  ]
+ }
+}

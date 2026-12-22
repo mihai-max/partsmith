@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { isMove, withGears } from '../../core/kinematics';
 import type { Trace } from '../../core/motion';
 import { n, t } from '../i18n';
 import { defaults, frame, motionKey, play, playing, pose, rest, run, runError, running, settings, showFrame, simulate, stop, type MotionSettings } from '../motion';
 import { model } from '../store';
 import { Button, Choice, Rule, Section, Switch } from './bits';
+import { CircleAlert, Pause, Play } from './icons';
 
 const W = 300, H = 64;
 /** One small chart per joint, each with its own scale. The cursor line follows the playback and can be dragged. */
@@ -30,7 +31,7 @@ function TraceChart({ trace, fps }: { trace: Trace; fps: number }) {
         <path d={d} />
         <line x1={x(at)} x2={x(at)} y1="0" y2={H} class="cursor" />
       </svg>
-      <div class="rule-ends"><span>{n(lo, 0)} … {n(hi, 0)} {trace.unit}</span><span>{n(at / fps, 2)} s</span></div>
+      <div class="ends num"><span>{n(lo, 0)} … {n(hi, 0)} {trace.unit}</span><span>{n(at / fps, 2)} s</span></div>
     </figure>
   );
 }
@@ -51,7 +52,12 @@ export function MovePanel() {
   const driven = new Set(m.joints.flatMap((j) => (j.type === 'gear' ? [j.driven] : [])));
   const moves = m.joints.filter(isMove);
   const r = run.value?.key === key ? run.value.result : null;
-  const go = () => simulate(s).then(() => { frame.value = 0; play(); }).catch(() => {});
+  const results = useRef<HTMLDivElement>(null);
+  const go = () => simulate(s).then(() => {
+    frame.value = 0;
+    play();
+    requestAnimationFrame(() => results.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  }).catch(() => {});
   const byHand = (name: string, v: number) => {
     const next = { ...hand, [name]: v };
     setHand(next);
@@ -64,11 +70,12 @@ export function MovePanel() {
     !r.unstable && Math.hypot(r.travel[0], r.travel[1]) > 3 ? t('move.travels', { d: n(Math.hypot(r.travel[0], r.travel[1]), 0) }) : '',
     ...r.touches.slice(0, 6).map((x) => t('move.touch', { a: x.a, b: x.b, s: n(x.at, 1) })),
   ].filter(Boolean) : [];
+  const own = moves.filter((j) => !driven.has(j.name));
   return (
     <div class="panel">
-      {!!moves.length && (
-        <Section title={t('move.byHand')} aside={<Button kind="quiet" onClick={() => { setHand({}); rest(); }}>{t('move.reset')}</Button>}>
-          {moves.filter((j) => !driven.has(j.name)).map((j) => (
+      {!!own.length && (
+        <Section title={t('move.byHand')} aside={<Button kind="quiet" disabled={!Object.keys(hand).length && !frame.value} onClick={() => { setHand({}); rest(); }}>{t('move.reset')}</Button>}>
+          {own.map((j) => (
             <Rule key={j.name} id={`h-${j.name}`} label={j.name} value={withGears(m.joints, hand)[j.name] ?? 0} min={j.range?.[0] ?? (j.type === 'hinge' ? -360 : -50)} max={j.range?.[1] ?? (j.type === 'hinge' ? 360 : 50)} step={1} unit={j.type === 'hinge' ? '°' : 'mm'} onInput={(v) => byHand(j.name, v)} />
           ))}
         </Section>
@@ -77,39 +84,41 @@ export function MovePanel() {
         {!moves.length && <p class="hint">{t('move.noJoints')}</p>}
         <Switch label={t('move.gravity')} value={s.gravity} onChange={(v) => set({ gravity: v })} />
         <Switch label={t('move.hold')} hint={t('move.holdHint')} value={s.hold} onChange={(v) => set({ hold: v })} />
-        {moves.filter((j) => !driven.has(j.name)).map((j) => {
+        {own.map((j) => {
           const c = s.motors[j.name] ?? { on: false, speed: 0 };
-          const max = j.type === 'hinge' ? 200 : 200;
           return (
             <div key={j.name}>
               <Switch label={t('move.motor', { joint: j.name })} value={c.on} onChange={(on) => set({ motors: { ...s.motors, [j.name]: { ...c, on } } })} />
-              {c.on && <Rule id={`m-${j.name}`} label={t('move.speed')} value={c.speed} min={-max} max={max} step={1} unit={j.type === 'hinge' ? t('move.rpm') : 'mm/s'} onInput={(speed) => set({ motors: { ...s.motors, [j.name]: { ...c, speed } } })} />}
+              {c.on && <div class="sub"><Rule id={`m-${j.name}`} label={t('move.speed')} value={c.speed} min={-200} max={200} step={1} unit={j.type === 'hinge' ? t('move.rpm') : 'mm/s'} onInput={(speed) => set({ motors: { ...s.motors, [j.name]: { ...c, speed } } })} /></div>}
             </div>
           );
         })}
         {!s.hold && <>
           <Switch label={t('move.push')} value={s.pushOn} onChange={(v) => set({ pushOn: v })} />
-          {s.pushOn && <>
+          {s.pushOn && <div class="sub">
             <Choice label={t('move.direction')} value={s.pushDir} onChange={(v) => set({ pushDir: v })} options={[{ value: '-x', label: t('move.dir.left') }, { value: '+x', label: t('move.dir.right') }, { value: '-y', label: t('move.dir.front') }, { value: '+y', label: t('move.dir.back') }]} />
             <Rule id="push" label={t('move.speed')} value={s.pushSpeed} min={20} max={1500} step={10} unit="mm/s" onInput={(v) => set({ pushSpeed: v })} />
-          </>}
+          </div>}
           <Rule id="drop" label={t('move.drop')} value={s.drop} min={0} max={1000} step={10} unit="mm" onInput={(v) => set({ drop: v })} />
         </>}
         <Rule id="secs" label={t('move.seconds')} value={s.seconds} min={1} max={10} step={1} unit="s" onInput={(v) => set({ seconds: v })} />
-        <Button kind="main" disabled={running.value} onClick={go}>{running.value ? t('move.running') : t('move.run')}</Button>
-        {runError.value && !running.value && <p class="alert" role="alert">{runError.value}</p>}
+        <div class="action"><Button kind="main" disabled={running.value} aria-busy={running.value} onClick={go}>{running.value ? <span class="spin" /> : <Play class="icon-svg" />}{running.value ? t('move.running') : t('move.run')}</Button></div>
+        {runError.value && !running.value && <div class="alert" role="alert"><CircleAlert class="icon-svg" /><p>{t('move.failed', { reason: runError.value })}</p></div>}
       </Section>
-      {r && (
-        <Section title={t('move.result')}>
-          <div class="row player">
-            <Button onClick={() => (playing.value ? stop() : play())}>{playing.value ? t('move.pause') : t('move.play')}</Button>
-            <input type="range" aria-label={t('move.time')} aria-valuetext={`${n(frame.value / r.fps, 2)} s`} min={0} max={r.frames - 1} value={frame.value} onInput={(e) => { stop(); showFrame(Number(e.currentTarget.value)); }} />
-          </div>
-          {!!findings.length && <ul class="notes">{findings.map((f) => <li key={f}>{f}</li>)}</ul>}
-          {r.traces.map((x) => <TraceChart key={x.joint} trace={x} fps={r.fps} />)}
-          <p class="hint">{t('move.limits')}</p>
-        </Section>
-      )}
+      <div ref={results}>
+        {r && (
+          <Section title={t('move.result')}>
+            <div class="player">
+              <Button class="icon" aria-label={t(playing.value ? 'move.pause' : 'move.play')} title={t(playing.value ? 'move.pause' : 'move.play')} onClick={() => (playing.value ? stop() : play())}>{playing.value ? <Pause class="icon-svg" /> : <Play class="icon-svg" />}</Button>
+              <input type="range" aria-label={t('move.time')} aria-valuetext={`${n(frame.value / r.fps, 2)} s`} min={0} max={r.frames - 1} value={frame.value} onInput={(e) => { stop(); showFrame(Number(e.currentTarget.value)); }} />
+              <span class="num">{n(frame.value / r.fps, 2)} s</span>
+            </div>
+            {!!findings.length && <ul class="facts" role="status">{findings.map((f) => <li key={f}>{f}</li>)}</ul>}
+            {r.traces.map((x) => <TraceChart key={x.joint} trace={x} fps={r.fps} />)}
+            <p class="hint">{t('move.limits')}</p>
+          </Section>
+        )}
+      </div>
     </div>
   );
 }

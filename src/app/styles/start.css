@@ -1,0 +1,98 @@
+/* Start screen: a cutting mat seen from above. --mm is its scale. The grid and the pictures of the parts share it. */
+.home { --mm: 1.6px; --margin: 40px; height: 100%; overflow: auto; background: var(--mat); overscroll-behavior: contain; }
+.home .mat { position: relative; min-height: 100%; overflow: hidden; background: var(--mat); color: var(--on-mat); display: grid; grid-template: auto auto 1fr / minmax(0, 460px) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5) var(--s6); padding: 0 var(--s6) var(--s6) calc(var(--margin) + var(--s5)); }
+.home.has-saved .mat { min-height: calc(100% - 132px); }
+.home .mat > :not(.mat-print) { position: relative; }
+.home .mat > header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; height: 60px; margin-bottom: 22px; margin-left: calc(-1 * var(--margin) - var(--s5) + var(--s4)); margin-right: calc(var(--s4) - var(--s6)); }
+.home .on-mat { display: inline-flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px 12px; background: none; border: 0; border-radius: var(--r-small); color: var(--on-mat); font-weight: 550; cursor: pointer; }
+.home .on-mat:hover { background: color-mix(in srgb, var(--edge) 28%, transparent); }
+.home .mat :focus-visible { outline-color: var(--on-mat); }
+.home .new-part :focus-visible { outline-color: var(--accent); }
+.home .mat .file:focus-within { outline-color: var(--on-mat); }
+.home .new-part .file:focus-within { outline-color: var(--accent); }
+
+/* The print: fine lines every centimetre, strong ones every five, ticks and numbers in the margin. */
+.mat-print { position: absolute; inset: 82px 0 0 var(--margin); --cm: calc(var(--mm) * 10); --fine: color-mix(in srgb, var(--mat-print) 20%, transparent); --bold: color-mix(in srgb, var(--mat-print) 42%, transparent); }
+.mat-grid { position: absolute; inset: 0; background:
+  linear-gradient(var(--bold) 1px, transparent 1px) 0 0 / 100% calc(var(--cm) * 5), linear-gradient(90deg, var(--bold) 1px, transparent 1px) 0 0 / calc(var(--cm) * 5) 100%,
+  linear-gradient(var(--fine) 1px, transparent 1px) 0 0 / 100% var(--cm), linear-gradient(90deg, var(--fine) 1px, transparent 1px) 0 0 / var(--cm) 100%; }
+.mat-x, .mat-y { position: absolute; display: flex; font-size: 0.75rem; font-weight: 600; line-height: 1; color: var(--on-mat); font-variant-numeric: tabular-nums; }
+.mat-x { left: 0; bottom: 100%; right: 0; height: 22px; background: linear-gradient(90deg, var(--bold) 1px, transparent 1px) 0 100% / var(--cm) 5px repeat-x; overflow: hidden; }
+.mat-y { top: 0; right: 100%; bottom: 0; width: 30px; flex-direction: column; background: linear-gradient(var(--bold) 1px, transparent 1px) 100% 0 / 5px var(--cm) repeat-y; overflow: hidden; }
+.mat-x span { flex: none; width: calc(var(--cm) * 5); padding: 2px 0 0 3px; }
+.mat-y span { flex: none; height: calc(var(--cm) * 5); padding: 4px 8px 0 0; text-align: right; }
+/* Print leaves the lines out behind its letters. */
+.home .printed { background: var(--mat); border-radius: 3px; padding: 1px 5px; font-size: var(--t-small); line-height: 1.35; }
+
+.home .bring { align-self: start; display: grid; gap: var(--s3); justify-items: start; }
+.home .bring > .row .btn { border-color: transparent; }
+.home .new-part { width: 100%; background: var(--panel); color: var(--ink); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s5); display: grid; gap: var(--s3); margin-bottom: var(--s2); }
+.home .new-part textarea { min-height: 116px; padding: 10px 12px; }
+.home .answers { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: var(--t-small); color: var(--soft); min-height: 36px; margin-bottom: calc(-1 * var(--s2)); }
+.home .answers .btn { flex: none; margin-right: -8px; }
+.home .btn .spin { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+.thumbs { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.thumbs li { position: relative; width: 76px; height: 76px; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-small); border: 1px solid var(--line); background: var(--inset); }
+.thumbs button { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-small); background: var(--panel); color: var(--ink); cursor: pointer; }
+.thumbs button:hover { background: var(--accent-soft); }
+.thumbs button svg { width: 16px; height: 16px; }
+
+.parts-out { display: contents; }
+.parts-out li { position: relative; display: grid; place-items: center; }
+/* The last one, the pencil box, takes the free place below the field. */
+.parts-out li:last-child { grid-area: 3 / 1; }
+.lying { display: grid; justify-items: center; gap: var(--s1); padding: var(--s2); background: none; border: 0; border-radius: var(--r); color: var(--on-mat); cursor: pointer; }
+.lying img { width: calc(var(--w, 100) * var(--mm)); height: auto; transition: translate 200ms var(--ease), scale 200ms var(--ease); }
+.lying:hover img, .lying:focus-visible img { translate: 0 -5px; scale: 1.025; }
+.lying:active img { translate: 0 -1px; scale: 1; }
+.lying .printed { margin-top: -10px; display: grid; justify-items: center; text-align: center; }
+.lying strong { font-size: var(--t-body); font-weight: 650; }
+.lying:hover strong { text-decoration: underline; text-underline-offset: 0.18em; }
+
+.home .saved { background: var(--panel); color: var(--ink); padding: var(--s5) var(--s6) var(--s6); min-height: 132px; }
+.saved h2:focus { outline: none; }
+.saved ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s2) var(--s5); margin: var(--s4) calc(-1 * var(--s2)) 0; }
+.saved li { display: flex; align-items: center; min-width: 0; min-height: 106px; border-radius: var(--r); padding-right: var(--s2); }
+.saved li:not(.asking):hover { background: var(--inset); }
+.saved .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--s2); background: none; border: 0; border-radius: var(--r); text-align: left; cursor: pointer; }
+.saved .shot { flex: none; width: 120px; height: 90px; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-small); background: var(--inset); color: var(--soft); }
+.saved li:hover .shot { background: var(--panel); }
+.saved .shot img { width: 100%; height: 100%; object-fit: cover; }
+.saved .shot svg { width: 34px; height: 34px; stroke-width: 1.3; }
+.saved .what { min-width: 0; display: grid; gap: 2px; }
+.saved strong { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.saved time { color: var(--soft); font-size: var(--t-small); }
+.saved li > .row { flex: none; flex-wrap: nowrap; gap: 0; }
+.saved .btn.icon { color: var(--soft); }
+.saved .btn.icon:hover { color: var(--ink); background: var(--panel); }
+.saved .asking { flex-direction: column; align-items: stretch; justify-content: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--bad-bg); }
+.saved .asking p { overflow-wrap: anywhere; }
+.saved .asking .row { gap: var(--s2); }
+
+/* With projects the mat ends early enough to show that they are there. */
+@media (min-width: 961px) { .home.has-saved { --mm: 1.4px; } .home.has-saved .mat { row-gap: var(--s4); padding-bottom: var(--s4); } }
+@media (min-width: 1600px) and (min-height: 1000px) { .home { --mm: 2.2px; } .home.has-saved { --mm: 1.9px; } }
+@media (max-width: 1240px) { .home, .home.has-saved { --mm: 1.35px; } .home .mat { grid-template-columns: minmax(0, 400px) minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s4); padding-right: var(--s5); } }
+@media (max-width: 960px) {
+  .home .mat { grid-template: auto auto 1fr / minmax(0, 1fr); row-gap: 0; }
+  .home .bring { max-width: 560px; }
+  .home .mat > header { margin-bottom: 46px; }
+  .parts-out { display: flex; flex-wrap: wrap; align-items: flex-end; align-content: start; justify-content: space-evenly; gap: var(--s6) var(--s5); margin-top: var(--s6); }
+  .parts-out li { display: block; }
+}
+@media (max-width: 760px) {
+  .home, .home.has-saved { --mm: 0.96px; --margin: 26px; }
+  .home .mat { padding: 0 var(--s3) var(--s6) calc(var(--margin) + 6px); }
+  .home .mat > header { height: 56px; margin: 0 -6px 32px calc(-1 * var(--margin) + 6px); }
+  .home .brand span { display: inline; }
+  .home .on-mat { min-height: 44px; }
+  .mat-print { top: 74px; }
+  .mat-y { width: 24px; }
+  .mat-y span { padding-right: 7px; }
+  .home .new-part { padding: var(--s4); }
+  .parts-out { gap: var(--s4) var(--s2); }
+  .lying { padding: var(--s1); }
+  .thumbs button { width: 44px; height: 44px; top: 0; right: 0; border-radius: var(--r-small); background: color-mix(in srgb, var(--panel) 86%, transparent); }
+  .home .saved { padding-inline: var(--s4); }
+}

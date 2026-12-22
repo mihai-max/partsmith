@@ -1,17 +1,33 @@
 import { effect, signal } from '@preact/signals';
 import { bridge, workspaceSecret } from './bridge';
-import { chatHooks, flush, project, update } from './store';
+import { chatHooks, chatOpen, flush, project, settingsPage, tab, update } from './store';
 import type { ChatMessage } from './project';
 import { uid } from './project';
 import { toBase64 } from './tools';
 
 export type EngineId = 'claude-code' | 'codex' | 'anthropic' | 'openai';
-export interface EngineInfo { id: EngineId; models: string[]; ready: boolean; problem?: string; detail?: string }
+export interface EngineInfo { id: EngineId; models: string[]; ready: boolean; problem?: string; detail?: string; version?: string; managed?: boolean; account?: string }
+export interface Picture { name: string; mime: string; bytes: Uint8Array }
 
 export const engines = signal<EngineInfo[] | null>(null);
 export const choice = signal<{ engine: EngineId; model: string } | null>(null);
 /** The project whose chat is running, or null. */
 export const talking = signal<string | null>(null);
+
+/** The message being written. The start screen writes into it too, and it stays while an AI is being set up. */
+export const draft = signal<{ text: string; pictures: Picture[] }>({ text: '', pictures: [] });
+/** The server did not answer when it was asked which AIs there are. */
+export const unreachable = signal(false);
+/** Counts up whenever the chat field should get the focus. */
+export const chatFocus = signal(0);
+
+/** Leads to the chat from anywhere, also on a phone, where the chat is one of the tools. */
+export function showChat(): void {
+  settingsPage.value = '';
+  chatOpen.value = true;
+  if (matchMedia('(max-width: 760px)').matches) tab.value = 'chat';
+  chatFocus.value++;
+}
 
 let abort: AbortController | undefined;
 const remember = 'chat-engine';
@@ -20,10 +36,12 @@ export async function loadEngines(fresh = false): Promise<void> {
   try {
     const r = await fetch('/chat/engines', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await workspaceSecret()}` }, body: JSON.stringify({ fresh }) });
     engines.value = r.ok ? (await r.json()).engines : [];
+    unreachable.value = false;
   } catch {
-    engines.value ??= [];
+    unreachable.value = true;
+    return;
   }
-  const ready = engines.value!.filter((e) => e.ready);
+  const ready = engines.value!.filter((x) => x.ready);
   let saved: { engine?: string; model?: string } = {};
   try { saved = JSON.parse(localStorage.getItem(remember) ?? '{}'); } catch { /* storage is off */ }
   const e = ready.find((x) => x.id === (choice.value?.engine ?? saved.engine)) ?? ready[0];
@@ -46,7 +64,7 @@ const NAMES: Record<EngineId, string> = { 'claude-code': 'Claude Code', codex: '
 /** What the closed picker shows: the engine first, then the model unless it is the engine's own default. */
 export const chooseText = (engine: EngineId, model: string): string => [NAMES[engine], model === 'default' ? '' : model].filter(Boolean).join(': ') || model;
 
-export async function sendMessage(text: string, pictures: { name: string; mime: string; bytes: Uint8Array }[] = []): Promise<void> {
+export async function sendMessage(text: string, pictures: Picture[] = []): Promise<void> {
   const p = project.value, c = choice.value;
   if (!p || !c || talking.value) return;
   const history = p.chat.filter((m) => m.text && !m.imported).slice(-20).map((m) => ({ role: m.role, text: m.text.slice(0, 6000) }));
@@ -97,6 +115,7 @@ export async function sendMessage(text: string, pictures: { name: string; mime: 
     talking.value = null;
     if (project.value?.chatId === p.chatId) update({ chat: project.value.chat.map((m) => (m.id === last.id ? last : m)) });
     void flush();
+    if (last.problem?.code === 'signin' || last.problem?.code === 'not-installed') void loadEngines();
   }
 }
 
@@ -114,3 +133,4 @@ chatHooks.carry = () => {
 chatHooks.leave = stopChat;
 /** Tool calls go to the tab that connected last. Once that is another one, this chat would change the project open there. */
 effect(() => { if (bridge.value.state === 'replaced') stopChat(); });
+effect(() => { if (unreachable.value && (bridge.value.state === 'waiting' || bridge.value.state === 'linked')) void loadEngines(); });

@@ -1,6 +1,20 @@
 import { writeFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { aiClient, ready, settled } from './helpers';
+
+/** From the bench back to the start screen and on to an example. */
+const example = async (page: Page, name: string) => {
+  await page.locator('.top .brand').click();
+  await page.getByRole('button', { name: new RegExp(name) }).first().click();
+  await expect(page.getByLabel('Project name')).toHaveValue(name);
+  await page.waitForFunction(() => (window as any).__partsmith.model(), null, { timeout: 90_000 });
+  await settled(page);
+};
+/** Opens a tool from the rail, unless it is open already. */
+const tool = async (page: Page, name: string) => {
+  const tab = page.getByRole('tab', { name: new RegExp(`^${name}`) });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+};
 
 const HOOK = `export const params = {
   table: { label: 'Table edge', value: 20, min: 12, max: 40, step: 1 },
@@ -37,8 +51,8 @@ test('an AI connects over MCP, fails, repairs and builds a model', async ({ page
   expect(good.isError).toBeFalsy();
   expect(good.text).toContain('"Hook"');
   await expect(page.getByLabel('Project name')).toHaveValue('Headphone hook');
+  await tool(page, 'History');
   await expect(page.locator('.versions li')).toHaveCount(1);
-  await expect(page.locator('.status')).toContainText('test-ai is connected');
 
   const picture = await ai.call('view_model', { view: 'iso' });
   expect(picture.images[0].mimeType).toBe('image/png');
@@ -56,20 +70,34 @@ test('an AI connects over MCP, fails, repairs and builds a model', async ({ page
 
 test('sliders rebuild the model without an AI, and the project survives a reload', async ({ page }) => {
   await ready(page);
-  await page.getByRole('button', { name: 'Projects' }).click();
-  await page.getByRole('button', { name: /^Hinged box/ }).click();
-  await settled(page);
+  await example(page, 'Hinged box');
+  await tool(page, 'Sizes');
   const lid = page.locator('.parts li', { hasText: 'Box' }).first();
   await expect(lid).toContainText('90 ×');
   await page.getByRole('textbox', { name: 'Width' }).fill('120');
   await page.keyboard.press('Enter');
   await expect(lid).toContainText('120 ×');
+  // One changed size can go back on its own, and the button says to what.
+  await expect(page.locator('.rule.changed')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Width: Back to 90 mm' }).click();
+  await expect(lid).toContainText('90 ×');
+  await expect(page.locator('.rule.changed')).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Width' }).fill('120');
+  await page.keyboard.press('Enter');
+  await expect(lid).toContainText('120 ×');
+  await tool(page, 'History');
   await expect(page.locator('.versions li').first()).toContainText('Changed sizes');
-  await page.waitForTimeout(800);
+  await expect(page.locator('.versions li')).toHaveCount(2);
+  // The picture is taken once the sizes have come to rest, and it survives the reload too.
+  await expect(page.locator('.versions li').first().locator('img')).toBeVisible();
+  await page.evaluate(() => (window as any).__partsmith.flush());
   await page.reload();
   await settled(page);
   await expect(page.getByLabel('Project name')).toHaveValue('Hinged box');
+  await tool(page, 'Sizes');
   await expect(page.locator('.parts li').first()).toContainText('120 ×');
+  await tool(page, 'History');
+  await expect(page.locator('.versions li').first().locator('img')).toBeVisible();
 });
 
 test('every example opens', async ({ page }) => {
@@ -78,10 +106,7 @@ test('every example opens', async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await ready(page);
   for (const name of ['Push-along snail', 'Hinged box', 'Wall bracket', 'Phone stand', 'Plywood pencil box']) {
-    await page.getByRole('button', { name: 'Projects' }).click();
-    await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
-    await settled(page);
-    await expect(page.getByLabel('Project name')).toHaveValue(name);
+    await example(page, name);
     await expect(page.locator('.parts li').first()).toBeVisible();
     await expect(page.locator('.alert')).toHaveCount(0);
   }

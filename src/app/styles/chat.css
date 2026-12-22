@@ -1,0 +1,68 @@
+/* Chat: messages on top, one field at the bottom. */
+.talk { position: relative; height: 100%; display: flex; flex-direction: column; }
+.talk > * { min-width: 0; }
+.messages { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--s4); }
+.messages > ol { display: grid; gap: var(--s5); }
+.msg { overflow-wrap: anywhere; min-width: 0; }
+.msg p + p, .msg ul, .msg pre { margin-top: var(--s2); }
+.msg.user { background: var(--inset); padding: 10px var(--s3); border-radius: var(--r-small); white-space: pre-wrap; }
+.msg.ai > ul { list-style: disc; padding-left: 1.2rem; }
+.msg code, .msg pre { font: 0.86rem/1.45 ui-monospace, Menlo, Consolas, monospace; background: var(--inset); border-radius: 4px; }
+.msg code { padding: 1px 4px; }
+.msg pre { padding: var(--s2) 10px; overflow: auto; max-height: 220px; }
+.msg > .working { margin-top: var(--s2); }
+.msg .alert, .msg div.hint { margin-top: var(--s2); }
+.alert small { display: block; margin-top: var(--s1); font-size: var(--t-small); }
+.alert .btn { margin-top: var(--s2); }
+.steps { margin-top: var(--s1); color: var(--soft); font-size: var(--t-small); }
+.steps summary { cursor: pointer; width: fit-content; padding: 4px 0; border-radius: 4px; }
+.steps summary:hover { color: var(--ink); }
+.steps li { padding: 2px 0 2px 14px; }
+.steps li.failed { color: var(--bad); }
+/* The version a reply led to */
+.made { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s3); padding-block: var(--s2); border-block: 1px solid var(--line); }
+.made img { width: 72px; height: 54px; flex: none; object-fit: cover; border-radius: var(--r-small); background: var(--desk); }
+.made p { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.made .hint, .made .btn { flex: none; }
+.ideas { display: grid; gap: var(--s2); }
+.ideas h2 { margin-bottom: var(--s1); }
+.ideas .btn { justify-content: start; text-align: left; font-weight: 400; padding: 10px var(--s3); }
+.first-setup > h2 + p { margin-top: var(--s1); }
+/* No height of its own, so the text does not jump when it appears */
+.to-end { position: relative; height: 0; flex: none; }
+.to-end .btn { position: absolute; left: 50%; translate: -50% 0; bottom: var(--s3); box-shadow: var(--shadow); white-space: nowrap; }
+
+.composer { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding: var(--s3); border-top: 1px solid var(--line); }
+.composer .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s1) var(--s1) var(--s2); }
+.composer .line p { flex: 1 1 12rem; }
+.composer p.line { justify-content: start; flex-wrap: nowrap; }
+.field { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); transition: border-color 150ms; }
+.field:hover { border-color: var(--soft); }
+.field:focus-within { border-color: var(--accent); }
+.field:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
+.field textarea { border: 0; background: none; resize: none; padding: 10px var(--s3) var(--s1); field-sizing: content; min-height: 4.1rem; max-height: 14rem; }
+.field textarea:focus-visible { outline: 0; }
+.field .tools { display: flex; align-items: center; gap: var(--s1); padding: 0 6px 6px; }
+.field .tools .file { color: var(--soft); }
+.field select { border-color: transparent; background: transparent; color: var(--soft); font-size: var(--t-small); min-width: 0; field-sizing: content; flex: 0 1 auto; max-width: 15rem; padding-inline: 4px; text-overflow: ellipsis; cursor: pointer; }
+.field select:hover:not(:disabled) { background: var(--inset); color: var(--ink); }
+.field select option, .field select optgroup { background: var(--panel); color: var(--ink); }
+.field .stop { fill: currentColor; width: 14px; height: 14px; }
+.attached { display: flex; flex-wrap: wrap; gap: var(--s2); padding: 10px var(--s3) 0; }
+.attached li { position: relative; width: 60px; height: 60px; }
+.attached img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-small); border: 1px solid var(--line); display: block; }
+.attached button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 2px solid var(--panel); border-radius: 50%; background: var(--ink); color: var(--panel); cursor: pointer; }
+.attached button:hover { background: var(--bad); }
+.attached svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.open-comments { display: grid; gap: var(--s2); padding: 0 var(--s1) var(--s1); }
+.open-comments ol { display: grid; gap: 6px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.open-comments li { display: flex; gap: var(--s2); align-items: start; }
+.open-comments li > span:last-child { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.open-comments .tag { flex: none; width: 24px; height: 24px; padding: 0; clip-path: none; border-radius: 50% 50% 50% 0; font-size: var(--t-small); font-weight: 700; }
+.open-comments .btn { justify-self: start; }
+@media (max-width: 760px) {
+  .field textarea { min-height: 3.2rem; max-height: 8rem; }
+  .field select { max-width: 12rem; }
+  .attached { gap: var(--s4); }
+  .attached button { width: 44px; height: 44px; top: -16px; right: -16px; border-width: 11px; background-clip: padding-box; border-color: transparent; }
+}
