@@ -7,10 +7,14 @@ import { dialog, model, pickMode, project, selection, stage, tab, toast, update,
 import { Button } from './bits';
 import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
 import { connectionText, LogPanel } from './LogPanel';
+import { MakePanel } from './MakePanel';
 import { ShapePanel } from './ShapePanel';
 import { applyViewerColors, Stage } from './Stage';
 
-const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [{ id: 'shape', panel: ShapePanel }];
+const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [
+  { id: 'shape', panel: ShapePanel },
+  { id: 'make', panel: MakePanel },
+];
 
 function theme(): 'light' | 'dark' {
   const set = document.documentElement.dataset.theme;

@@ -244,14 +244,29 @@ export class Kernel {
       let shape: any = p.shape;
       if (shape instanceof RawMesh) throw new Error(`"${p.name}" is not a closed solid, so it cannot be written to STEP.`);
       if (shape instanceof this.d.replicad.MeshShape) {
-        if ((shape as any).numTri() > 20_000) throw new Error(`"${p.name}" is a mesh with too many triangles for STEP. Export it as STL or 3MF.`);
-        shape = await this.d.replicad.importSTL((shape as any).blobSTL({ binary: true }));
+        shape = this.facetedSolid(shape, p.name);
         faceted.push(p.name);
       }
       shapes.push({ shape, name: p.name, color: p.color });
     }
     const blob = this.d.replicad.exportSTEP(shapes as any, { unit: 'MM', modelUnit: 'MM' });
     return { bytes: new Uint8Array(await blob.arrayBuffer()), faceted };
+  }
+
+  /** A solid with one flat face per flat region of the mesh. Curves stay facets. */
+  private facetedSolid(mesh: any, name: string): AnyShape {
+    if (mesh.numTri() > 6000) throw new Error(`"${name}" is a mesh with ${mesh.numTri()} triangles, too many for STEP. Export it as STL or 3MF.`);
+    const r = this.d.replicad;
+    const m = mesh.wrapped.getMesh();
+    const at = (i: number): Vec3 => [m.vertProperties[i * m.numProp], m.vertProperties[i * m.numProp + 1], m.vertProperties[i * m.numProp + 2]];
+    const faces = [];
+    for (let t = 0; t < m.triVerts.length; t += 3) faces.push(r.makePolygon([at(m.triVerts[t]), at(m.triVerts[t + 1]), at(m.triVerts[t + 2])]));
+    const solid = r.makeSolid(faces);
+    try {
+      return solid.clone().simplify();
+    } catch {
+      return solid;
+    }
   }
 
   private makeKit(): Record<string, unknown> {

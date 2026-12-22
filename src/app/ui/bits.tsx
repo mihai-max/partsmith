@@ -56,7 +56,7 @@ export function Choice<T extends string>(p: { label: string; value: T; options: 
   return (
     <label class="choice">
       <span>{p.label}</span>
-      <select value={p.value} onChange={(e) => p.onChange(e.currentTarget.value as T)}>
+      <select aria-label={p.label} value={p.value} onChange={(e) => p.onChange(e.currentTarget.value as T)}>
         {p.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>

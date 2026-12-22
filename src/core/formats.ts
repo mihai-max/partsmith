@@ -231,6 +231,7 @@ function compact(all: Float32Array, tri: number[]): [Float32Array, Uint32Array] 
   const map = new Map<number, number>();
   const pos: number[] = [];
   const ix = Uint32Array.from(tri, (i) => {
+    if (!(i >= 0 && i * 3 + 2 < all.length)) throw new Error('The file refers to a vertex that does not exist.');
     let j = map.get(i);
     if (j === undefined) {
       map.set(i, (j = map.size));
