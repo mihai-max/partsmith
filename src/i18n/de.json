@@ -237,5 +237,38 @@
     "hits": "“{joint}”: {a} hits {b} at {at}",
     "sweepOk": "Nothing collides over the full range of the joints",
     "nothingPrinted": "This model has no printed parts."
+  },
+  "move": {
+    "byHand": "Move by hand",
+    "reset": "Back to start",
+    "simulate": "Simulate",
+    "noJoints": "This model has no joints. You can still drop it or push it.",
+    "gravity": "Gravity",
+    "hold": "Hold the base still",
+    "holdHint": "As if it were screwed down",
+    "motor": "Motor on “{joint}”",
+    "speed": "Speed",
+    "rpm": "rpm",
+    "push": "Push it",
+    "direction": "Direction",
+    "dir": {
+      "left": "to the left",
+      "right": "to the right",
+      "front": "to the front",
+      "back": "to the back"
+    },
+    "drop": "Drop from",
+    "seconds": "Duration",
+    "run": "Run simulation",
+    "running": "Simulating…",
+    "result": "Result",
+    "play": "Play",
+    "pause": "Pause",
+    "time": "Time",
+    "unstable": "The simulation became unstable. Lower the speed, or check that no parts overlap.",
+    "falls": "It tips over ({a}°).",
+    "travels": "It moves {d} mm across the floor.",
+    "touch": "{a} touches {b} after {s} s.",
+    "limits": "Rigid parts, simplified contact shapes, typical friction. Printed parts are weighed with 20 % infill."
   }
 }

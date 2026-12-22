@@ -9,12 +9,14 @@ import { CheckPanel } from './CheckPanel';
 import { ConnectDialog, HelpDialog, openFile, ProjectsDialog } from './Dialogs';
 import { connectionText, LogPanel } from './LogPanel';
 import { MakePanel } from './MakePanel';
+import { MovePanel } from './MovePanel';
 import { ShapePanel } from './ShapePanel';
 import { applyViewerColors, Stage } from './Stage';
 
 const PANELS: { id: Exclude<Tab, 'log'>; panel: ComponentType }[] = [
   { id: 'shape', panel: ShapePanel },
   { id: 'check', panel: CheckPanel },
+  { id: 'move', panel: MovePanel },
   { id: 'make', panel: MakePanel },
 ];
 

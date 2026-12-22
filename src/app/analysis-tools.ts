@@ -1,7 +1,8 @@
 import { bedOf } from '../core/printers';
 import { checkSettings, runCheck } from './analysis';
-import { model, project } from './store';
-import { registerTools, text } from './tools';
+import { defaults, rest, settings, showFrame, simulate } from './motion';
+import { model, project, stage, tab } from './store';
+import { image, registerTools, text, type ToolAnswer } from './tools';
 
 const r = (v: number, d = 2) => Number(v.toFixed(d));
 
@@ -22,5 +23,28 @@ registerTools({
     if (c.sweep.length) out.push(`COLLISIONS while moving: ${c.sweep.map((h) => `joint "${h.joint}" at ${r(h.at, 0)}: "${h.a}" hits "${h.b}"`).join('; ')}`);
     else if (c.swept.length) out.push(`No collisions over the range of: ${c.swept.join(', ')}.`);
     return text(out.join('\n'));
+  },
+  async simulate_motion({ motors = {}, hold_base = false, gravity = true, push, drop_mm = 0, seconds = 3 }): Promise<ToolAnswer> {
+    const m = model.value;
+    if (!m) return text('No model is open yet.', true);
+    const known = m.joints.filter((j) => j.type === 'hinge' || j.type === 'slide').map((j) => j.name);
+    const wrong = Object.keys(motors).filter((k) => !known.includes(k));
+    if (wrong.length) return text(`No such joint: ${wrong.join(', ')}. Joints: ${known.join(', ') || 'none'}.`, true);
+    tab.value = 'move';
+    await new Promise((ok) => setTimeout(ok, 50));
+    const d = defaults(m);
+    const s = { ...d, hold: hold_base || m.ground.length > 0, gravity, seconds, drop: drop_mm, pushOn: !!push, pushDir: push?.direction ?? '-x', pushSpeed: push?.speed_mm_s ?? 300, motors: Object.fromEntries(known.map((k) => [k, { on: !!motors[k], speed: motors[k] ?? 0 }])) };
+    settings.value = s;
+    const res = await simulate(s);
+    const shots = [0, 0.5, 1].map((f) => { showFrame(f * (res.frames - 1)); return image(stage.viewer!.snapshot('iso', 560, 420, 'image/jpeg')); });
+    rest();
+    const lines = [
+      res.unstable ? 'The simulation became UNSTABLE, so do not trust it. Usual causes: overlapping parts or extreme speeds.' : '',
+      ...res.traces.map((x) => `Joint "${x.joint}": from ${r(x.values[0], 1)} to ${r(x.values.at(-1)!, 1)} ${x.unit === '°' ? 'degrees' : 'mm'}, lowest ${r(Math.min(...x.values), 1)}, highest ${r(Math.max(...x.values), 1)}`),
+      `Base: tilted by ${r(res.tilt, 0)} degrees at the end${res.tilt > 35 ? ' (IT FALLS OVER)' : ''}, moved by (${res.travel.map((v) => r(v, 0)).join(', ')}) mm.`,
+      res.touches.length ? `Contacts between parts: ${res.touches.slice(0, 12).map((x) => `"${x.a}" and "${x.b}" after ${r(x.at, 2)} s`).join('; ')}` : 'No contacts between parts, apart from joints.',
+      `Total mass ${r(res.masses.reduce((a, b) => a + b, 0), 0)} g. Pictures: start, middle, end. Rigid bodies and simplified contact shapes, so treat it as an estimate.`,
+    ];
+    return { content: [...shots, { type: 'text', text: lines.filter(Boolean).join('\n') }] };
   },
 });

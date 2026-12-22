@@ -7,7 +7,7 @@ const FILES: Record<SandboxKind, { wasm: Record<string, string>; sources: Record
     sources: { oc: 'vendor/replicad-opencascadejs/replicad_single.js' },
   },
   analysis: { wasm: { manifold: 'vendor/manifold-3d/manifold.wasm' }, sources: {} },
-  motion: { wasm: { mujoco: 'vendor/mujoco/mujoco.wasm' }, sources: {} },
+  motion: { wasm: { mujoco: 'vendor/mujoco/mujoco.wasm', manifold: 'vendor/manifold-3d/manifold.wasm' }, sources: {} },
 };
 
 export class SandboxTimeout extends Error {}

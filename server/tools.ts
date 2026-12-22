@@ -44,6 +44,12 @@ export const TOOLS: ToolSpec[] = [
     min_wall: z.number().min(0.2).max(10).default(1.2).describe('mm'), min_gap: z.number().min(0).max(5).default(0.2).describe('Play between moving parts in mm.'),
     overhang_degrees: z.number().min(20).max(80).default(45),
   }, true, 120),
+  tool('simulate_motion', 'Simulate motion', 'Runs rigid body physics with the joints of the model: gravity, motors, a push or a drop. Reports joint travel, whether it tips over, which parts touch, and shows pictures of the start, middle and end.', {
+    motors: z.record(z.string(), z.number()).default({}).describe('Speed by joint name: rpm for hinges, mm/s for slides.'),
+    hold_base: z.boolean().default(false).describe('True if the base is screwed down.'), gravity: z.boolean().default(true),
+    push: z.object({ direction: z.enum(['-x', '+x', '-y', '+y']), speed_mm_s: z.number().min(1).max(3000) }).optional(),
+    drop_mm: z.number().min(0).max(2000).default(0), seconds: z.number().min(0.5).max(10).default(3),
+  }, true, 180),
   tool('get_comments', 'Read pinned comments', 'Comments the user pinned to places on the model, with part, face, position and text.', {
     wait_seconds: z.number().int().min(0).max(45).default(0).describe('Wait this long for a new comment if none is open.'),
     include_done: z.boolean().default(false),

@@ -146,6 +146,15 @@ h3 { font-size: 1rem; font-weight: 600; margin: 0; }
 .triple label { display: flex; align-items: center; gap: 6px; flex: 1; }
 .triple input { width: 100%; min-width: 0; }
 
+/* Charts: one series each, text in text colours */
+.trace { margin: 14px 0 0; }
+.trace figcaption { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.trace svg { display: block; width: 100%; height: 64px; background: var(--inset); cursor: ew-resize; touch-action: none; }
+.trace path { fill: none; stroke: var(--blue); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trace .base { stroke: var(--line); vector-effect: non-scaling-stroke; }
+.trace .cursor { stroke: var(--ink); vector-effect: non-scaling-stroke; }
+.player input { flex: 1; min-width: 0; }
+
 /* Log */
 .link { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .link .btn { grid-column: 1 / -1; justify-self: start; }
