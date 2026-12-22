@@ -21,7 +21,7 @@ export function kernel(): Promise<Kernel> {
       replicad: await import('replicad'),
       oc,
       manifold: manifoldModule,
-      loadModule: (code) => import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(code + `\n//${n++}`)}`),
+      loadModule: (code) => import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(code + `\n//${n++}`).toString('base64')}`),
       heapBytes: () => 0,
     });
   })());

@@ -7,6 +7,7 @@ import type {
   AssemblyStep, AssetRef, EvalOutcome, Joint, LoadCaseSpec, MeshData, ModelData, ModelError,
   ParamDef, ParamValue, PartData, Process, Purchase, Vec3,
 } from '../shared/types';
+import { countAllocations, resetHeapCount, type Counted } from './heap-guard';
 
 type Replicad = typeof import('replicad');
 type Shape3D = import('replicad').Shape3D;
@@ -96,13 +97,15 @@ export class Kernel {
 
   async evaluate(code: string, values: Record<string, ParamValue>): Promise<EvalOutcome> {
     const t0 = performance.now();
+    let counted: Counted | undefined;
     try {
       if (code.length > LIMITS.codeChars) throw new BuildError('syntax', 'The model code is too long.');
-      checkSyntax(code);
+      counted = countAllocations(code, checkSyntax(code));
+      resetHeapCount();
       this.d.guard?.(true);
       let raw: any, params: ParamDef[];
       try {
-        const mod = await this.d.loadModule(code);
+        const mod = await this.d.loadModule(counted.code);
         const build = mod.default;
         if (typeof build !== 'function') throw new BuildError('syntax', 'The code must have "export default function build(p, k)".');
         params = readParams(mod.params, values);
@@ -115,12 +118,13 @@ export class Kernel {
       model.heapBytes = this.d.heapBytes();
       return { ok: true, model };
     } catch (e) {
-      return { ok: false, error: this.describe(e, code) };
+      return { ok: false, error: this.describe(e, code, counted) };
     }
   }
 
-  private describe(e: unknown, code: string): ModelError {
+  private describe(e: unknown, code: string, counted?: Counted): ModelError {
     const at = locate(e, code);
+    if (at && counted) at.column = counted.column(at.line, at.column);
     if (e instanceof BuildError) return { message: e.message, phase: e.phase, line: e.line ?? at?.line, column: e.column ?? at?.column };
     if (typeof WebAssembly !== 'undefined' && 'Exception' in WebAssembly && e instanceof (WebAssembly as any).Exception) {
       let detail = '';
@@ -469,12 +473,13 @@ export function readParams(raw: any, values: Record<string, ParamValue>): ParamD
   });
 }
 
-function checkSyntax(code: string): void {
+function checkSyntax(code: string): acorn.Program {
   try {
     const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) as any;
     for (const n of ast.body)
       if (n.type === 'ImportDeclaration' || ((n.type === 'ExportNamedDeclaration' || n.type === 'ExportAllDeclaration') && n.source))
         throw new BuildError('syntax', 'Imports are not available. Everything is on the second argument of build(p, k).', n.loc.start.line, n.loc.start.column + 1);
+    return ast;
   } catch (e: any) {
     if (e instanceof BuildError) throw e;
     throw new BuildError('syntax', String(e.message).replace(/\s*\(\d+:\d+\)$/, ''), e.loc?.line, e.loc ? e.loc.column + 1 : undefined);

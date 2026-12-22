@@ -35,7 +35,7 @@ Do not open a public issue. Say which version you use and how to repeat the prob
 | The server also sends that policy as a header, with `sandbox allow-scripts`, so opening `sandbox.html` directly gives no more rights. | `server/static.ts` |
 | Network and storage functions are removed from the worker. This is a second layer, the policy is the first. | `src/sandbox/rpc.ts` |
 | Work is stopped after a time limit by ending the worker: 30 s to build, 90 s to import, 240 s for analysis. | `src/config.ts`, `src/app/sandbox-host.ts` |
-| Limits for memory, triangles, parts, file size and unpacked size. | `src/config.ts`, `src/sandbox/rpc.ts`, `src/core/formats.ts` |
+| Limits for memory, triangles, parts, file size and unpacked size. | `src/config.ts`, `src/sandbox/rpc.ts`, `src/sandbox/heap-guard.ts`, `src/core/formats.ts` |
 | Model data from the sandbox is rebuilt field by field. An unexpected message ends the worker. | `src/shared/validate.ts`, `src/app/sandbox-host.ts` |
 | Project files are read field by field with limits. | `src/app/project.ts` |
 | The page has a strict policy: own scripts only, no inline script, no framing, no foreign connections. | `server/static.ts` |
@@ -111,7 +111,7 @@ The end-to-end tests run in Chromium against the real build and server.
 | The policy alone blocks the network, even with an attacker's worker | `tests/e2e/sandbox.spec.ts` |
 | `sandbox.html` opened directly has an opaque origin and the same strict policy | `tests/e2e/sandbox.spec.ts` |
 | An endless loop is stopped and the page stays usable | `tests/e2e/sandbox.spec.ts` |
-| Two kinds of memory abuse are stopped | `tests/e2e/sandbox.spec.ts` |
+| Two kinds of memory abuse are stopped | `tests/e2e/sandbox.spec.ts`, `tests/unit/heap-guard.test.ts` |
 | Forged messages do no harm, and markup in names is shown as text | `tests/e2e/sandbox.spec.ts` |
 | "New key" locks out connected clients | `tests/e2e/refine.spec.ts` |
 | Broken files give an error and the page keeps working | `tests/e2e/files.spec.ts` |
@@ -122,8 +122,9 @@ container settings. Firefox and Safari have not been tested at all, and the sand
 
 ## Known limits
 
-- **The memory guard is best effort.** It counts buffers and caps WebAssembly memory. Other allocations end only at the
-  browser's own limit or the time limit. A hostile model may crash the tab.
+- **The memory guard is best effort.** It counts buffers, caps WebAssembly memory and estimates the plain objects, arrays
+  and strings that the model code creates. Code can hide allocations from it. Those end only at the browser's own limit or
+  the time limit, so a hostile model may still crash the tab.
 - **`unsafe-eval` is allowed inside the sandbox.** MuJoCo and Open CASCADE need it for their bindings. The page itself does not allow it.
 - **The sandbox is only as strong as the browser.** A browser bug can break it. Keep the browser up to date.
 - **There are no user accounts.** Anyone who can open the page can use the server for a workspace of their own.

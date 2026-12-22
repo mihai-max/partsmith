@@ -142,7 +142,7 @@ test('memory abuse is stopped', async ({ page, baseURL }) => {
   expect(buffers.text).toContain('uses too much memory');
   const objects = await ai.call('write_model', { code: 'export default function build() { const a = []; for (;;) a.push({ x: [1, 2, 3, a.length], s: "x" + a.length }); }', message: 'bomb' });
   expect(objects.isError).toBe(true);
-  console.log(objects.text.split('\n')[0]);
+  expect(objects.text).toContain('uses too much memory');
   const next = await ai.call('write_model', { code: 'export default (p, k) => ({ parts: [{ name: "Cube", shape: k.box({ size: [10, 10, 10] }) }] })', message: 'ok' });
   expect(next.text).toContain('"Cube"');
 });

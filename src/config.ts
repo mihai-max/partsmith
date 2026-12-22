@@ -11,6 +11,8 @@ export const LIMITS = {
   analysisMs: 240_000,
   wasmHeapBytes: 1_500 * 1024 * 1024,
   userAllocBytes: 768 * 1024 * 1024,
+  /** Plain objects, arrays and strings, estimated. The browser ends the tab at about 4 GB. */
+  userHeapBytes: 1_024 * 1024 * 1024,
   recycleHeapBytes: 700 * 1024 * 1024,
   codeChars: 200_000,
   parts: 200,
