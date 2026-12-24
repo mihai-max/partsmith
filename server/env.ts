@@ -54,3 +54,5 @@ export function originAllowed(cfg: ServerConfig, origin: string | undefined, hos
 }
 
 export const BODY = { mcp: LIMITS.codeChars * 4 + 200_000, result: 16 * 1024 * 1024, small: 32 * 1024 };
+/** How much of a refused body is still read and thrown away, so that the sender gets to see the answer. */
+export const LEFTOVER = { bytes: 2 * BODY.result, ms: 5_000 };

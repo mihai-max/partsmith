@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_NAME, APP_VERSION } from '../src/config.ts';
 import { Chat, readChatConfig, type ChatConfig } from './chat/index.ts';
-import { BODY, hostAllowed, originAllowed, readConfig, type ServerConfig } from './env.ts';
+import { BODY, hostAllowed, LEFTOVER, originAllowed, readConfig, type ServerConfig } from './env.ts';
 import { mcpHandler } from './mcp.ts';
 import { checkRequest, Codes, metadata, register } from './oauth.ts';
 import { StaticFiles } from './static.ts';
@@ -79,14 +79,34 @@ export function createApp(cfg: ServerConfig, dir: string, chatConfig: ChatConfig
   const reply = (res: ServerResponse, status: number, value: object, extra: Record<string, string> = {}) =>
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }).end(JSON.stringify(value));
 
+  /**
+   * Answers while the body is still arriving. Closing at once would make the system reset the connection, and the sender
+   * could lose the answer, on Windows above all. So the answer goes out complete, some of the rest is read and dropped,
+   * and only then the connection ends. Without "close" node would keep reading without a limit.
+   */
+  function refuse(req: IncomingMessage, res: ServerResponse, status: number, value: object): void {
+    const text = JSON.stringify(value);
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'close' }).write(text);
+    let left = LEFTOVER.bytes;
+    const done = () => {
+      clearTimeout(timer);
+      req.off('data', drop);
+      res.end();
+    };
+    const drop = (c: Buffer) => { if ((left -= c.length) < 0) done(); };
+    const timer = setTimeout(done, LEFTOVER.ms).unref();
+    req.on('data', drop).once('end', done).once('error', done).once('close', done);
+  }
+
   const server = createServer((req, res) => {
     route(req, res).catch((e) => {
       if (res.headersSent) return res.destroy();
       const known = e instanceof HttpError;
       // Bodies and headers hold tokens and private designs, so only the kind of error is logged.
       if (!known) console.error(`${req.method} ${String(req.url).split('?')[0]}: ${e?.name ?? 'Error'}`);
-      // Without "close" node would keep reading a body that we refused.
-      reply(res, known ? e.status : 500, { error: known ? e.message : 'Internal error.' }, req.complete ? {} : { Connection: 'close' });
+      const status = known ? e.status : 500, value = { error: known ? e.message : 'Internal error.' };
+      if (req.complete) reply(res, status, value);
+      else refuse(req, res, status, value);
     });
   });
   server.requestTimeout = 120_000;

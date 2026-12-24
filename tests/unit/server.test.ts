@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type IncomingMessage, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BODY, readConfig } from '../../server/env.ts';
+import { BODY, LEFTOVER, readConfig } from '../../server/env.ts';
 import { createApp } from '../../server/index.ts';
 import { deriveToken, type Workspaces } from '../../server/workspaces.ts';
 
@@ -147,6 +147,30 @@ describe('limits', () => {
     const r = await send('/oauth/token', { method: 'POST', headers: { 'Transfer-Encoding': 'chunked' }, body: 'x'.repeat(BODY.small + 1) });
     expect(r.status).toBe(413);
   });
+  /** Declares a body, sends the start of it, and goes on with the rest only after the answer has arrived. */
+  const upload = (declared: number, rest: number) => new Promise<{ answer: string; sent: boolean; error?: string }>((ok) => {
+    let answer = '', sent = false, error: string | undefined;
+    const socket = connect(port, '127.0.0.1', () => socket.write(`POST /oauth/token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: ${declared}\r\n\r\n${'x'.repeat(1000)}`));
+    socket.setEncoding('utf8').on('data', (c) => {
+      if (!answer) setTimeout(() => socket.write('x'.repeat(rest), (e) => (sent = !e)), 100);
+      answer += c;
+    });
+    socket.on('error', (e: NodeJS.ErrnoException) => (error = e.code)).on('close', () => ok({ answer, sent, error }));
+  });
+  it('answers a refused body at once and does not cut off a sender that is still busy', async () => {
+    const r = await upload(1_000_000, 999_000);
+    expect(r.answer).toMatch(/^HTTP\/1\.1 413 /);
+    expect(r.answer).toContain('{"error":"Too large."}');
+    expect([r.sent, r.error]).toEqual([true, undefined]);
+  });
+  it('stops reading a refused body after a while', async () => {
+    // Much more than fits into the buffers between the two, so it is only sent when somebody reads it all.
+    const many = await upload(LEFTOVER.bytes * 3, LEFTOVER.bytes * 3 - 1000);
+    expect([many.answer.slice(0, 12), many.sent]).toEqual(['HTTP/1.1 413', false]);
+    const t0 = Date.now(), silent = await upload(1_000_000, 10);
+    expect(silent.answer).toMatch(/^HTTP\/1\.1 413 /);
+    expect(Date.now() - t0).toBeLessThan(LEFTOVER.ms + 3000);
+  }, 20_000);
   it('does not read results for a workspace that waits for nothing', async () => {
     expect((await post('/bridge/result', 'x'.repeat(100_000), bearer(newSecret()))).status).toBe(404);
   });
