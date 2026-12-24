@@ -5,7 +5,7 @@ import { problemCount } from '../analysis';
 import { t } from '../i18n';
 import { openFile } from '../open-file';
 import { chatOpen, model, openComments, pickMode, project, screen, selection, settingsPage, stage, tab, toast, update, type Tab } from '../store';
-import { Button } from './bits';
+import { Button, Field } from './bits';
 import { ChatPanel } from './ChatPanel';
 import { CheckPanel } from './CheckPanel';
 import { ExportPanel } from './ExportPanel';
@@ -35,7 +35,7 @@ function TopBar() {
   return (
     <header class="top">
       <button type="button" class="brand" title={t('nav.home')} aria-label={`${APP_NAME}: ${t('nav.home')}`} onClick={() => (screen.value = 'start')}><Mark /><span>{APP_NAME}</span></button>
-      {project.value && <input type="text" class="title" aria-label={t('top.rename')} value={project.value.name} maxLength={120} onChange={(e) => update({ name: e.currentTarget.value.trim() || t('project.untitled') })} />}
+      {project.value && <Field key={project.value.id} type="text" class="title" aria-label={t('top.rename')} value={project.value.name} maxLength={120} save={(v) => update({ name: v.trim() || t('project.untitled') })} />}
       <span class="gap" />
       <Button class="wide-only" kind="quiet" onClick={() => (chatOpen.value = !chatOpen.value)}><MessageSquare class="icon-svg" />{t(chatOpen.value ? 'nav.hideChat' : 'nav.showChat')}</Button>
       <Button class="icon" kind="quiet" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={() => (settingsPage.value = 'ai')}><Settings class="icon-svg" /></Button>

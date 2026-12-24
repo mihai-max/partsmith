@@ -3,7 +3,7 @@ import type { Vec3 } from '../../shared/types';
 import { n, t } from '../i18n';
 import { addComment, busy, changeComment, explode, model, openComments, pickMode, problem, project, screen, selection, stage, tab } from '../store';
 import { Viewer, type ViewName } from '../viewer';
-import { Button } from './bits';
+import { Button, Field } from './bits';
 import { Box, Check, Maximize, MessageSquarePlus, Ruler } from './icons';
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -120,7 +120,7 @@ export function Stage() {
         ))}
         {m && openComments.value.filter((c) => c.id === shown).map((c) => (
           <div key={`card-${c.id}`} class="pin-card" data-at={[...c.point, partIndex(c.part)].join()}>
-            <label><span>{c.part}</span><textarea rows={3} value={c.text} onChange={(e) => e.currentTarget.value.trim() && changeComment(c.id, { text: e.currentTarget.value.trim() })} /></label>
+            <label><span>{c.part}</span><Field key={c.id} as="textarea" rows={3} value={c.text} save={(v) => v.trim() && changeComment(c.id, { text: v.trim() })} /></label>
             <div class="row"><Button onClick={() => { changeComment(c.id, { status: 'done' }); setShown(''); }}><Check class="icon-svg" />{t('log.done')}</Button><Button kind="danger" onClick={() => { changeComment(c.id, null); setShown(''); }}>{t('log.remove')}</Button></div>
           </div>
         ))}

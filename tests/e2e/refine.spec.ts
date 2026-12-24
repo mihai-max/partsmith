@@ -29,6 +29,31 @@ function png(w: number, h: number): Buffer {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+test('text that is being typed survives when the AI changes the model', async ({ page, baseURL }) => {
+  await ready(page);
+  await example(page, 'Wall bracket');
+  const ai = await aiClient(page, baseURL!);
+  await tool(page, 'History');
+  await page.locator('.log input[type=file]').setInputFiles({ name: 'sketch.png', mimeType: 'image/png', buffer: png(200, 100) });
+  const note = page.getByPlaceholder('What should the AI know'), name = page.getByLabel('Project name');
+  let reach = 130;
+  for (const [field, text] of [[note, 'Rough idea of the hook'], [name, 'Hook for the shed']] as const) {
+    await field.fill(text);
+    // Both draw the page again while the field has the focus.
+    await ai.call('set_parameters', { values: { reach: (reach += 5) } });
+    await settled(page);
+    await expect(field).toHaveValue(text);
+    await page.keyboard.press('Tab');
+    await expect(field).toHaveValue(text);
+  }
+  expect((await ai.call('get_references')).text).toContain('Rough idea of the hook');
+  expect(await page.evaluate(() => (window as any).__partsmith.project().name)).toBe('Hook for the shed');
+  // An empty name is replaced.
+  await name.fill(' ');
+  await page.keyboard.press('Tab');
+  await expect(name).not.toHaveValue(/^\s*$/);
+});
+
 test('pin a comment, let the AI act on it, look at pictures, restore a version', async ({ page, baseURL }) => {
   await ready(page);
   await example(page, 'Wall bracket');

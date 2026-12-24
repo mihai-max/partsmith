@@ -4,7 +4,7 @@ import type { Vec3 } from '../../shared/types';
 import { checkError, checking, checkKey, checks, checkSettings, findings, runCheck, type Finding, type Level } from '../analysis';
 import { n, t } from '../i18n';
 import { busy, model, project, stage, update } from '../store';
-import { Button, Choice, Fold, Rule, Section, token } from './bits';
+import { Button, Choice, Field, Fold, Rule, Section, token } from './bits';
 import { CircleAlert, CircleCheck, TriangleAlert } from './icons';
 
 export function direction(up: Vec3): string {
@@ -114,7 +114,7 @@ export function CheckPanel() {
         <div class="stacked"><Choice label={t('check.printer')} value={custom ? 'custom' : p.printer} onChange={(v) => update({ printer: v === 'custom' ? `custom:${bed.join('x')}` : v })}
           options={[...PRINTERS.map((x) => ({ value: x.id, label: x.label })), { value: 'custom', label: t('check.custom') }]} /></div>
         {custom && <div class="triple">{(['x', 'y', 'z'] as const).map((a, i) => (
-          <label key={a}><span>{a.toUpperCase()}</span><input type="number" min={50} max={2000} value={bed[i]} onChange={(e) => { const b = [...bed]; b[i] = Math.min(2000, Math.max(50, Math.round(+e.currentTarget.value || 50))); update({ printer: `custom:${b.join('x')}` }); }} /></label>
+          <label key={a}><span>{a.toUpperCase()}</span><Field type="number" min={50} max={2000} value={bed[i]} save={(v) => { const b = [...bed]; b[i] = Math.min(2000, Math.max(50, Math.round(+v || 50))); update({ printer: `custom:${b.join('x')}` }); }} /></label>
         ))}<span class="unit">mm</span></div>}
         <Rule id="minwall" label={t('check.minWall')} value={s.minWall} min={0.4} max={4} step={0.1} unit="mm" onInput={(v) => (checkSettings.value = { ...s, minWall: v })} />
         <Rule id="mingap" label={t('check.minGap')} value={s.minGap} min={0} max={1} step={0.05} unit="mm" onInput={(v) => (checkSettings.value = { ...s, minGap: v })} />

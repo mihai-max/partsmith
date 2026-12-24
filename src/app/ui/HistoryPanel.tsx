@@ -3,7 +3,7 @@ import { date, t } from '../i18n';
 import { addPicture } from '../open-file';
 import type { Comment, Version } from '../project';
 import { changeComment, project, restore, say, update } from '../store';
-import { Button, Section } from './bits';
+import { Button, Field, Section } from './bits';
 import { Box, Check, Picture as PictureIcon, Trash2 } from './icons';
 
 function Picture(p: { id: string; name: string; bytes: Uint8Array; mime: string; note: string }) {
@@ -17,7 +17,7 @@ function Picture(p: { id: string; name: string; bytes: Uint8Array; mime: string;
   return (
     <li class="picture">
       {url && <img src={url} alt={p.name} />}
-      <textarea rows={3} aria-label={`${t('log.pictureNote')} (${p.name})`} placeholder={t('log.pictureNote')} value={p.note} onChange={(e) => change((r) => [{ ...r, note: e.currentTarget.value.slice(0, 2000) }])} />
+      <Field as="textarea" rows={3} aria-label={`${t('log.pictureNote')} (${p.name})`} placeholder={t('log.pictureNote')} value={p.note} save={(v) => change((r) => [{ ...r, note: v.slice(0, 2000) }])} />
       <Button class="icon" kind="quiet" title={t('log.remove')} aria-label={`${p.name}: ${t('log.remove')}`} onClick={() => change(() => [])}><Trash2 class="icon-svg" /></Button>
     </li>
   );

@@ -21,6 +21,19 @@ export function Section(p: { title?: string; children?: ComponentChildren; aside
   );
 }
 
+/**
+ * A field that is saved when the person leaves it. Until then what was typed is kept here: the page is drawn again whenever
+ * an AI or a build changes something, and that would put the saved text back.
+ */
+export function Field({ as: Tag = 'input', value, save, ...rest }: { as?: 'input' | 'textarea'; value: string | number; save(v: string): void; [attribute: string]: unknown }) {
+  const [draft, setDraft] = useState<string>();
+  const T = Tag as any;
+  return (
+    <T {...rest} value={draft ?? value} onInput={(e: any) => setDraft(e.currentTarget.value)}
+      onChange={(e: any) => { save(e.currentTarget.value); setDraft(undefined); }} onBlur={() => setDraft(undefined)} />
+  );
+}
+
 /** A section that starts closed. `note` says what is inside without opening it. */
 export function Fold(p: { title: string; note?: ComponentChildren; children?: ComponentChildren; class?: string }) {
   return (
