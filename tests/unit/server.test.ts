@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type IncomingMessage, type Server } from 'node:http';
-import { connect, type AddressInfo } from 'node:net';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -147,26 +147,36 @@ describe('limits', () => {
     const r = await send('/oauth/token', { method: 'POST', headers: { 'Transfer-Encoding': 'chunked' }, body: 'x'.repeat(BODY.small + 1) });
     expect(r.status).toBe(413);
   });
-  /** Declares a body, sends the start of it, and goes on with the rest only after the answer has arrived. */
-  const upload = (declared: number, rest: number) => new Promise<{ answer: string; sent: boolean; error?: string }>((ok) => {
-    let answer = '', sent = false, error: string | undefined;
+  /**
+   * Declares a body, sends the start of it, and goes on with the rest only after the answer has arrived. What counts is how
+   * much the server has read: some systems call data sent that only waits in a buffer.
+   */
+  const upload = async (declared: number, rest: number) => {
+    let answer = '', error: string | undefined;
+    const peer = new Promise<Socket>((ok) => server.once('connection', ok));
     const socket = connect(port, '127.0.0.1', () => socket.write(`POST /oauth/token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: ${declared}\r\n\r\n${'x'.repeat(1000)}`));
+    const closed = new Promise<void>((ok) => socket.on('close', () => ok()));
     socket.setEncoding('utf8').on('data', (c) => {
-      if (!answer) setTimeout(() => socket.write('x'.repeat(rest), (e) => (sent = !e)), 100);
+      if (!answer) setTimeout(() => socket.write('x'.repeat(rest)), 100);
       answer += c;
     });
-    socket.on('error', (e: NodeJS.ErrnoException) => (error = e.code)).on('close', () => ok({ answer, sent, error }));
-  });
+    socket.on('error', (e: NodeJS.ErrnoException) => (error = e.code));
+    const s = await peer;
+    await Promise.all([closed, new Promise<void>((ok) => (s.destroyed ? ok() : s.once('close', () => ok())))]);
+    return { answer, error, read: s.bytesRead };
+  };
   it('answers a refused body at once and does not cut off a sender that is still busy', async () => {
     const r = await upload(1_000_000, 999_000);
     expect(r.answer).toMatch(/^HTTP\/1\.1 413 /);
     expect(r.answer).toContain('{"error":"Too large."}');
-    expect([r.sent, r.error]).toEqual([true, undefined]);
+    expect(r.error).toBeUndefined();
+    expect(r.read).toBeGreaterThan(1_000_000);
   });
   it('stops reading a refused body after a while', async () => {
-    // Much more than fits into the buffers between the two, so it is only sent when somebody reads it all.
     const many = await upload(LEFTOVER.bytes * 3, LEFTOVER.bytes * 3 - 1000);
-    expect([many.answer.slice(0, 12), many.sent]).toEqual(['HTTP/1.1 413', false]);
+    expect(many.answer).toMatch(/^HTTP\/1\.1 413 /);
+    expect(many.read).toBeGreaterThan(LEFTOVER.bytes);
+    expect(many.read).toBeLessThan(LEFTOVER.bytes * 2);
     const t0 = Date.now(), silent = await upload(1_000_000, 10);
     expect(silent.answer).toMatch(/^HTTP\/1\.1 413 /);
     expect(Date.now() - t0).toBeLessThan(LEFTOVER.ms + 3000);
